@@ -10,8 +10,8 @@ English and four in Spanish, on a Core Ultra 7 155H with no graphics card, both 
 about 80-130 s a page. Qwen3-VL 2B repeated one line until its limit on one page, filled
 a blank table with rows that were not there, and wrote a page number and a picture
 address it had made up. GLM-OCR did none of that and peaked at 3.1 GB of memory, against
-3.8 GB. It only reads: charts and pictures are skipped. It has not been run on a
-computer with 8 GB yet.
+3.8 GB. It only reads: charts and pictures are skipped. On an 8 GB M1 Mac the memory
+guard refused it (2026-11-13): too little was free, so 8 GB Macs are suggested Gemini.
 
 Memory rules of thumb: on a graphics card, the model needs its download size plus
 about 1.5-2 GB for the image encoder and the page's context. On the processor it
@@ -31,8 +31,13 @@ from ..system import SystemProfile
 
 # On Apple Silicon the graphics may use roughly two thirds of main memory, but macOS and
 # open apps need their share too. 0.6 keeps Qwen3-VL 4B off 8 GB Macs: on an 8 GB M1 it
-# froze the whole computer until it was forced off (2026-11-06). They are offered GLM-OCR.
+# froze the whole computer until it was forced off (2026-11-06).
 UNIFIED_SHARE = 0.6
+# What macOS and the apps around a conversion keep, whatever the model. On the same 8 GB
+# M1 with only the Claude app open, at most 2.7 GB was ever free (2026-11-13), so the
+# memory guard refused GLM-OCR, which needs 3.5 GB free. A model on a Mac must also fit
+# in what is left, which leaves 8 GB Macs with no suggestion and 16 GB Macs unchanged.
+MAC_KEPT_GB = 5.5
 DISK_MARGIN_GB = 2.0
 MIN_NVIDIA_DRIVER = 550        # Ollama's minimum for most NVIDIA cards
 
@@ -59,7 +64,7 @@ CATALOG: tuple[LocalModel, ...] = (       # smallest first
         limits="It only reads. Charts and pictures are skipped, with just their caption "
                "kept, and it writes no headings or page numbers. In our tests it got one "
                "formula wrong and twice left out a line, so check its pages against the "
-               "original. Not yet run on an 8 GB computer."),
+               "original. On an 8 GB Mac too little memory was ever free for it to load."),
     LocalModel(
         tag="qwen3-vl:4b-instruct", name="Qwen3-VL 4B", short="4b", tier="standard",
         download_gb=3.3, min_vram_gb=5.0, min_ram_gb=16,
@@ -100,8 +105,9 @@ def where_it_runs(model: LocalModel, profile: SystemProfile) -> str:
     gpu = profile.best_gpu()
     if gpu and gpu.dedicated_gb >= model.min_vram_gb:
         return "graphics card"
-    if profile.unified_memory() and profile.ram_gb * UNIFIED_SHARE >= model.min_vram_gb:
-        return "shared memory"
+    if profile.unified_memory():           # the processor reads from the same memory
+        room = min(profile.ram_gb * UNIFIED_SHARE, profile.ram_gb - MAC_KEPT_GB)
+        return "shared memory" if room >= model.min_vram_gb else ""
     if profile.ram_gb >= model.min_ram_gb:
         return "processor"
     return ""
@@ -115,10 +121,17 @@ def recommend(profile: SystemProfile) -> Recommendation:
     fitting = [o for o in options if o.fits]
     if not fitting:
         known = f"{profile.ram_gb:g} GB of memory" if profile.ram_gb else "unknown memory"
-        return Recommendation(
-            model=None, options=options,
-            reasons=[f"This computer has {known}: a local model would not load, or would be "
-                     "too slow to use. A free Gemini key is the better choice here."])
+        if profile.unified_memory() and profile.ram_gb:
+            smallest = CATALOG[0]
+            why = (f"This Mac has {known}, and macOS and the open apps keep about "
+                   f"{MAC_KEPT_GB:g} GB of it. {smallest.name} needs about "
+                   f"{smallest.min_vram_gb:g} GB free, so the memory guard would almost always "
+                   "refuse to load it, to keep the Mac from freezing. A free Gemini key is the "
+                   "better choice here.")
+        else:
+            why = (f"This computer has {known}: a local model would not load, or would be "
+                   "too slow to use. A free Gemini key is the better choice here.")
+        return Recommendation(model=None, options=options, reasons=[why])
 
     # The largest that fits: the tiers already encode "smallest that works well"
     # for each class of machine. That holds on the processor alone too, though it is

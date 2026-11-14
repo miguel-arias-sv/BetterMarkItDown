@@ -598,7 +598,10 @@ bettermarkitdown system --json   # the same, for scripts
 
 It suggests the largest model that runs well on the machine: GLM-OCR on 8 GB, Qwen3-VL 4B
 on 16 GB, Qwen3-VL 8B on 32 GB or with a graphics card of 8 GB or more, or on a Mac with
-16 GB. An 8 GB Mac gets GLM-OCR: Qwen3-VL 4B froze an 8 GB M1 until it was forced off. It
+16 GB. An 8 GB Mac is suggested Gemini instead: Qwen3-VL 4B froze an 8 GB M1 until it was
+forced off, and on that Mac macOS and the open apps never left the 3.5 GB GLM-OCR needs, so
+the memory guard refused it. From the command line you can still try it there
+(`bettermarkitdown local pull glm`); the guard checks the free memory before it loads. It
 warns when pages would be read by the processor alone, and lists every model with what it
 is good at and its limits, so you choose. What we measured on a Core Ultra 7 laptop
 (processor only, 32 GB):
