@@ -30,6 +30,37 @@ is the default because that is what the cost numbers below were measured against
 `--base-url` points it at OpenAI, OpenRouter, or a model running on your own machine. See
 [Providers and tiers](#providers-and-tiers) and [Running a local model](#running-a-local-model).
 
+## Why it exists
+
+A lot of study material is out of reach for AI tools: scanned textbooks, lecture slides,
+equations set as pictures, graphs that carry the argument. People who can pay for the right
+tools, and who read English, find ways around that. Many others don't. BetterMarkItDown's
+goal is to make AI-assisted learning open to more people, **English and Spanish speakers
+alike**:
+
+- **Free to start.** A free Gemini key, or a model on your own computer, is enough. Paid
+  services are an option, never a requirement.
+- **In your language.** From version 1.7.0 the setup page and the workspace are in English
+  and Spanish. The page follows your browser's language, and one click in the header
+  switches it. Spanish textbook pages are part of what the local models were tested on.
+- **Private when you need it.** With a local model, your documents never leave your
+  computer, and it works offline once set up.
+- **Honest about limits.** Costs and speeds are measured, each model's weak spots are
+  listed, and anything not measured is labelled "untested".
+- **Ready for your AI study partner.** The output is plain Markdown, so any AI assistant,
+  agent or notes app can read your books, slides and notes, graphs and equations included.
+
+The command line and the marks inside the Markdown stay in English, so AI agents read every
+file the same way, whatever language the person uses.
+
+> **En español:** BetterMarkItDown convierte libros escaneados, apuntes y diapositivas en
+> Markdown, con sus gráficos y ecuaciones, para que puedas estudiar con herramientas de IA.
+> Su objetivo es que estas herramientas estén al alcance de más personas, en inglés y en
+> español. Puedes empezar gratis, con una clave gratuita de Gemini o con un modelo en tu
+> propia computadora. Desde la versión 1.7.0, la página de configuración y el espacio de
+> trabajo están en español: se elige según el idioma de tu navegador, o con el botón
+> «Español» en la parte de arriba. Ejecuta `bettermarkitdown app` para empezar.
+
 ---
 
 ## What the output looks like
@@ -219,7 +250,8 @@ an obstacle course whose signposts give Markdown files. The counts carry from on
 one launch to the next. A conversion expected to take more than two minutes also offers
 **LlamaGame**, the same course in a window of its own with smaller rewards; it never starts
 by itself, and the header opens it any time. Settings turns both off. The header also switches
-the page between light, dark and your system's colours.
+the page between light, dark and your system's colours, and between English and Spanish
+(the page starts in your browser's language; Settings keeps a fixed choice).
 
 The page's server listens on 127.0.0.1 only and needs the one-time token in the address it
 opens, so other websites and other computers cannot use it. It stops when you press Quit,
