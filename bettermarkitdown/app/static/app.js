@@ -36,7 +36,7 @@ async function api(path, body) {
   });
   let data = {};
   try { data = await res.json(); } catch (_) { /* not JSON */ }
-  if (!res.ok) throw new Error(data.error || `Request failed (${res.status})`);
+  if (!res.ok) throw new Error(t(data.error) || t("Request failed ({status})", { status: res.status }));
   return data;
 }
 
@@ -46,9 +46,10 @@ async function follow(job, onUpdate) {
     onUpdate(job);
     await sleep(700);
     job = await api(`/api/jobs/${job.id}`);
+    job.message = t(job.message);
   }
   onUpdate(job);
-  if (job.status === "failed") throw new Error(job.error);
+  if (job.status === "failed") throw new Error(t(job.error));
   return job.result;
 }
 
@@ -63,7 +64,8 @@ const money = (usd) => (usd < 0.01 ? `$${usd.toFixed(4)}` : `$${usd.toFixed(2)}`
 // --- colours: the system's, or light or dark, from the header's button ----------------------
 
 const THEMES = ["auto", "light", "dark"];
-const THEME_LABELS = { auto: "◐ Auto", light: "☀ Light", dark: "☾ Dark" };
+const THEME_LABELS = { auto: "◐ {label}", light: "☀ {label}", dark: "☾ {label}" };
+const THEME_NAMES = { auto: "Auto", light: "Light", dark: "Dark" };
 const THEME_HELP = { auto: "Colours follow your system", light: "Light colours", dark: "Dark colours" };
 
 function applyTheme(theme) {
@@ -71,8 +73,9 @@ function applyTheme(theme) {
   else delete document.documentElement.dataset.theme;
   const button = document.getElementById("nav-theme");
   const next = THEMES[(THEMES.indexOf(theme) + 1) % THEMES.length];
-  button.textContent = THEME_LABELS[theme] || THEME_LABELS.auto;
-  button.title = `${THEME_HELP[theme] || THEME_HELP.auto}. Click for: ${THEME_HELP[next].toLowerCase()}.`;
+  const shown = THEME_LABELS[theme] ? theme : "auto";
+  button.textContent = t(THEME_LABELS[shown], { label: t(THEME_NAMES[shown]) });
+  button.title = t("{now}. Click for: {next}.", { now: t(THEME_HELP[shown]), next: t(THEME_HELP[next]).toLowerCase() });
   button.setAttribute("aria-label", button.title);
 }
 
@@ -110,8 +113,23 @@ async function withLlama(anchor, text, work, options) {
   try { return await work(); } finally { clearTimeout(later); if (llama) llama.remove(); }
 }
 
+// The header's texts are in index.html, in English: set in the page's language here.
+function applyLanguage() {
+  setLanguage(pickLanguage(S.state.settings.language));
+  const labels = { "nav-library": "Your files", "nav-play": "LlamaGame", "nav-settings": "Settings",
+                   "nav-quit": "Quit" };
+  for (const [id, text] of Object.entries(labels)) document.getElementById(id).textContent = t(text);
+  const other = LANG === "es" ? "en" : "es";
+  const button = document.getElementById("nav-lang");
+  button.hidden = false;
+  button.textContent = LANGUAGES[other];
+  button.lang = other;
+  button.title = other === "es" ? "Ver esta página en español" : "Show this page in English";
+}
+
 async function refresh() {
   S.state = await api("/api/state");
+  applyLanguage();
   applyTheme(S.state.settings.theme);
   Game.setRecord(S.state.settings);
   document.getElementById("nav-settings").hidden = !S.state.settings.setup_done;
@@ -137,14 +155,14 @@ function loadingNote(text) {
 
 async function render(name, args) {
   root.classList.toggle("wide", Boolean(screens[name].wide));
-  const waiting = h("p", { class: "loading", text: "Loading..." });
+  const waiting = h("p", { class: "loading", text: t("Loading...") });
   root.replaceChildren(waiting);
   loadingText = "";
   // Most screens are ready at once. One that takes longer (a file opening beside its
   // review) gets the llama running while it loads, so a short wait has something to see.
   const slow = setTimeout(() => {
     if (!waiting.isConnected) return;
-    const text = name === "doc" || name === "review" ? "Opening your file" : "Loading";
+    const text = t(name === "doc" || name === "review" ? "Opening your file" : "Loading");
     waiting.replaceWith(h("div", { class: "loading" },
       h("p", { id: "loading-note", class: "loading-note", text: loadingText }), waitLlama(text)));
   }, 300);
@@ -158,16 +176,16 @@ async function render(name, args) {
     if (heading) { heading.tabIndex = -1; heading.focus(); }
   } catch (err) {
     clearTimeout(slow);
-    root.replaceChildren(card("Something went wrong", null,
+    root.replaceChildren(card(t("Something went wrong"), null,
       h("p", { class: "error", text: err.message }),
       h("div", { class: "actions" },
-        h("button", { type: "button", onclick: () => render(name, args) }, "Try again"),
+        h("button", { type: "button", onclick: () => render(name, args) }, t("Try again")),
         backButton())));
   }
 }
 
 function mayLeave() {
-  if (S.unsaved && S.unsaved() && !confirm("This page has changes you have not saved. Leave without saving them?")) return false;
+  if (S.unsaved && S.unsaved() && !confirm(t("This page has changes you have not saved. Leave without saving them?"))) return false;
   S.unsaved = null;
   return true;
 }
@@ -184,7 +202,7 @@ function back() {
   return render(name, args);
 }
 function backButton() {
-  return S.history.length > 1 ? h("button", { type: "button", class: "link", onclick: back }, "Back") : null;
+  return S.history.length > 1 ? h("button", { type: "button", class: "link", onclick: back }, t("Back")) : null;
 }
 
 function card(title, intro, ...body) {
@@ -202,7 +220,7 @@ function choices(list) {
     h("button", { type: "button", class: "choice" + (c.recommended ? " recommended" : ""), onclick: c.onclick },
       h("strong", { text: c.label }),
       c.detail ? h("span", { text: c.detail }) : null,
-      c.recommended ? h("em", { text: "Recommended" }) : null)));
+      c.recommended ? h("em", { text: t("Recommended") }) : null)));
 }
 
 function actions(...buttons) { return h("div", { class: "actions" }, ...buttons, backButton()); }
@@ -215,92 +233,92 @@ function providerSelect(selected, onchange) {
 
 // --- the questions ------------------------------------------------------------------
 
-screens.welcome = () => card("Welcome to BetterMarkItDown",
-  "Turns PDFs, Word and PowerPoint files into Markdown, including what is in their pictures.",
+screens.welcome = () => card(t("Welcome to BetterMarkItDown"),
+  t("Turns PDFs, Word and PowerPoint files into Markdown, including what is in their pictures."),
   h("div", { class: "notice" },
-    h("p", {}, h("strong", { text: "Why did a browser open? " }),
-      "This page is how BetterMarkItDown shows its controls. It runs only on this computer: it is " +
-      "not a website, and nothing on it is sent anywhere."),
-    h("p", {}, h("strong", { text: "Internet: " }),
-      "needed during setup, and whenever you use an online AI service. With a model on this " +
-      "computer, it works offline once setup is done.")),
+    h("p", {}, h("strong", { text: t("Why did a browser open?") + " " }),
+      t("This page is how BetterMarkItDown shows its controls. It runs only on this computer: it is " +
+      "not a website, and nothing on it is sent anywhere.")),
+    h("p", {}, h("strong", { text: t("Internet:") + " " }),
+      t("needed during setup, and whenever you use an online AI service. With a model on this " +
+      "computer, it works offline once setup is done."))),
   h("div", { class: "actions" },
     h("button", { type: "button", class: "primary", onclick: () => show("audience") },
-      S.state.settings.setup_done ? "Run setup again" : "Start setup"),
+      t(S.state.settings.setup_done ? "Run setup again" : "Start setup")),
     S.state.settings.setup_done
-      ? h("button", { type: "button", onclick: () => show("settings") }, "Go to settings") : null));
+      ? h("button", { type: "button", onclick: () => show("settings") }, t("Go to settings")) : null));
 
-screens.audience = () => card("Who will use BetterMarkItDown?", null,
-  explain("This decides what the last step sets up. You can change it later."),
+screens.audience = () => card(t("Who will use BetterMarkItDown?"), null,
+  explain(t("This decides what the last step sets up. You can change it later.")),
   choices([
-    { label: "Me, in this browser", detail: "Add files, convert them, check and edit the result.",
+    { label: t("Me, in this browser"), detail: t("Add files, convert them, check and edit the result."),
       onclick: async () => { await save({ audience: "human" }); show("help"); } },
-    { label: "An AI agent", detail: "Claude Code, Codex, Gemini CLI or another agent will run it for you.",
+    { label: t("An AI agent"), detail: t("Claude Code, Codex, Gemini CLI or another agent will run it for you."),
       onclick: async () => { await save({ audience: "agent", help_level: "assisted" }); show("haskey"); } },
-    { label: "Both", detail: "You in the browser, and an agent from the command line.",
+    { label: t("Both"), detail: t("You in the browser, and an agent from the command line."),
       onclick: async () => { await save({ audience: "both" }); show("help"); } },
   ]),
   actions());
 
-screens.help = () => card("How much help would you like?", null,
+screens.help = () => card(t("How much help would you like?"), null,
   choices([
-    { label: "Assisted", detail: "Explain each choice and let me decide.",
+    { label: t("Assisted"), detail: t("Explain each choice and let me decide."),
       onclick: async () => { await save({ help_level: "assisted" }); show("haskey"); } },
-    { label: "Automatic", detail: "Pick the recommended option at each step. Only ask before installing, downloading or spending.",
+    { label: t("Automatic"), detail: t("Pick the recommended option at each step. Only ask before installing, downloading or spending."),
       onclick: async () => { await save({ help_level: "automatic" }); show("haskey"); } },
   ]),
   actions());
 
-screens.haskey = () => card("Do you have an API key from an AI company?", null,
+screens.haskey = () => card(t("Do you have an API key from an AI company?"), null,
   h("p", { class: "notice", text:
-    "A ChatGPT Plus, Claude Pro or Gemini subscription is not an API key: each company bills " +
-    "its API separately, on its developer website." }),
+    t("A ChatGPT Plus, Claude Pro or Gemini subscription is not an API key: each company bills " +
+    "its API separately, on its developer website.") }),
   choices([
-    { label: "Yes", detail: "I have a key, or an account on a developer website.", onclick: () => show("knows") },
-    { label: "No", detail: "Show me the free ways to start.", onclick: () => show("nokey") },
+    { label: t("Yes"), detail: t("I have a key, or an account on a developer website."), onclick: () => show("knows") },
+    { label: t("No"), detail: t("Show me the free ways to start."), onclick: () => show("nokey") },
   ]),
   actions());
 
-screens.knows = () => card("Are you familiar with API keys?", null,
+screens.knows = () => card(t("Are you familiar with API keys?"), null,
   choices([
-    { label: "Yes", detail: "I have my key ready to paste.", onclick: () => show("keyform") },
-    { label: "No", detail: "Show me where to get it, step by step.", onclick: () => show("keyguide") },
+    { label: t("Yes"), detail: t("I have my key ready to paste."), onclick: () => show("keyform") },
+    { label: t("No"), detail: t("Show me where to get it, step by step."), onclick: () => show("keyguide") },
   ]),
   actions());
 
-screens.nokey = () => card("No problem. There are two free ways to start", null,
-  explain("You can add a paid service later from Settings."),
+screens.nokey = () => card(t("No problem. There are two free ways to start"), null,
+  explain(t("You can add a paid service later from Settings.")),
   choices([
-    { label: "Get a free Gemini key", recommended: true,
-      detail: "Fast, and good with graphs and maths. The free tier has daily limits, and Google may use " +
-              "free-tier documents to improve its products.",
+    { label: t("Get a free Gemini key"), recommended: true,
+      detail: t("Fast, and good with graphs and maths. The free tier has daily limits, and Google may use " +
+              "free-tier documents to improve its products."),
       onclick: () => show("keyguide", "gemini") },
-    { label: "Use a model on this computer",
-      detail: "Private and offline, but slower, and weaker on graphs. The next step finds a model that " +
-              "fits this computer.",
+    { label: t("Use a model on this computer"),
+      detail: t("Private and offline, but slower, and weaker on graphs. The next step finds a model that " +
+              "fits this computer."),
       onclick: () => show("localcheck") },
   ]),
   actions());
 
 screens.keyguide = (pid) => {
   const p = provider(pid || "gemini");
-  return card(`Get an API key: ${p.name}`, null,
-    h("label", { for: "provider", text: "Company" }),
+  return card(t("Get an API key: {name}", { name: p.name }), null,
+    h("label", { for: "provider", text: t("Company") }),
     providerSelect(p.id, (id) => replace("keyguide", id)),
-    h("ol", {}, p.key_steps.map((step) => h("li", { text: step }))),
+    h("ol", {}, p.key_steps.map((step) => h("li", { text: t(step) }))),
     h("p", {}, h("a", { href: p.key_url, target: "_blank", rel: "noopener noreferrer" },
-      `Open the ${p.name} key page`), " (opens in a new tab)."),
-    explain("Keep the key private, like a password. Anyone with it can spend on your account."),
+      t("Open the {name} key page", { name: p.name })), " " + t("(opens in a new tab).")),
+    explain(t("Keep the key private, like a password. Anyone with it can spend on your account.")),
     actions(h("button", { type: "button", class: "primary", onclick: () => show("keyform", p.id) },
-      "I have my key")));
+      t("I have my key"))));
 };
 
 // A key's tier is the person's word: the tool cannot tell, and a run on a free key shows as free.
 function tierSelect(p, selected, onchange) {
   if (!p.free_tier) return null;
-  const select = h("select", { "aria-label": "What kind of key is this?", onchange: () => onchange(select.value) },
+  const select = h("select", { "aria-label": t("What kind of key is this?"), onchange: () => onchange(select.value) },
     [["", "Not sure yet"], ["free", "Free"], ["paid", "Paid"]]
-      .map(([v, label]) => h("option", { value: v, selected: selected === v }, label)));
+      .map(([v, label]) => h("option", { value: v, selected: selected === v }, t(label))));
   return select;
 }
 
@@ -312,19 +330,19 @@ screens.keyform = (pid, mode, target) => {
   const replaced = p.keys.find((k) => k.name === target) || p.keys.find((k) => k.active);
   const naming = adding || !p.keys.length;
   const nameInput = naming ? h("input", { id: "key-name", maxlength: "30", autocomplete: "off", spellcheck: "false",
-    value: adding ? "" : "Main" }) : null;
+    value: adding ? "" : t("Main") }) : null;
   let tier = adding || !replaced ? "" : replaced.tier;
   const tierInput = tierSelect(p, tier, (value) => { tier = value; });
   const input = h("input", { type: "password", id: "key", autocomplete: "off", spellcheck: "false" });
   const status = h("p", { role: "status" });
-  const submit = h("button", { type: "button", class: "primary" }, "Check and save");
+  const submit = h("button", { type: "button", class: "primary" }, t("Check and save"));
   submit.addEventListener("click", async () => {
     submit.disabled = true;
     status.className = "";
-    status.textContent = "Checking the key with a free request...";
+    status.textContent = t("Checking the key with a free request...");
     try {
       const name = naming ? nameInput.value.trim() : replaced && replaced.name;
-      const out = await withLlama(status, "Checking the key", () => api("/api/key", { provider: p.id, key: input.value,
+      const out = await withLlama(status, t("Checking the key"), () => api("/api/key", { provider: p.id, key: input.value,
         ...(name ? { name } : {}), ...(p.free_tier ? { tier } : {}) }));
       input.value = "";
       await refresh();
@@ -336,35 +354,35 @@ screens.keyform = (pid, mode, target) => {
       submit.disabled = false;
     }
   });
-  return card("Add your API key", null,
-    mode ? null : h("label", { for: "provider", text: "Company" }),
+  return card(t("Add your API key"), null,
+    mode ? null : h("label", { for: "provider", text: t("Company") }),
     mode ? null : providerSelect(p.id, (id) => replace("keyform", id)),
-    !p.ready ? h("p", { class: "warn", text: `${p.name} needs an add-on that is not installed yet.` }) : null,
-    naming ? h("label", { for: "key-name", text: "A name for this key" }) : null, nameInput,
-    h("label", { for: "key", text: "Key" }), input,
-    tierInput ? h("label", { text: "What kind of key is this?" }, tierInput) : null,
-    tierInput ? h("p", { class: "explain", text: "The tool cannot tell by itself. A free key's runs show as free; on the free tier, " +
-        `${p.name} may use your documents to improve its products.` }) : null,
+    !p.ready ? h("p", { class: "warn", text: t("{name} needs an add-on that is not installed yet.", { name: p.name }) }) : null,
+    naming ? h("label", { for: "key-name", text: t("A name for this key") }) : null, nameInput,
+    h("label", { for: "key", text: t("Key") }), input,
+    tierInput ? h("label", { text: t("What kind of key is this?") }, tierInput) : null,
+    tierInput ? h("p", { class: "explain", text: t("The tool cannot tell by itself. A free key's runs show as free; on the free tier, " +
+        "{name} may use your documents to improve its products.", { name: p.name }) }) : null,
     fromEnvironment(p)
-      ? h("p", { class: "warn", text: `A key is already set in the ${p.key_source} environment variable, ` +
-          "and it takes precedence over a key saved here. Change or remove that variable to use this one." })
-      : adding ? h("p", { class: "explain", text: "This adds a key. The one in use stays in use until you switch in Settings." })
-      : replaced ? h("p", { class: "explain", text: `${replaced.name} is already saved (${replaced.hint}); saving replaces it.` }) : null,
-    explain("The key is checked with a free request, then kept in this computer's password vault. " +
-            "It is never shown in full again."),
+      ? h("p", { class: "warn", text: t("A key is already set in the {variable} environment variable, " +
+          "and it takes precedence over a key saved here. Change or remove that variable to use this one.", { variable: p.key_source }) })
+      : adding ? h("p", { class: "explain", text: t("This adds a key. The one in use stays in use until you switch in Settings.") })
+      : replaced ? h("p", { class: "explain", text: t("{name} is already saved ({hint}); saving replaces it.", { name: replaced.name, hint: replaced.hint }) }) : null,
+    explain(t("The key is checked with a free request, then kept in this computer's password vault. " +
+            "It is never shown in full again.")),
     status,
     actions(submit, h("button", { type: "button", class: "link", onclick: () => show("keyguide", p.id) },
-      "Where do I get one?")));
+      t("Where do I get one?"))));
 };
 
 screens.keydone = (pid, hint) => {
   const p = provider(pid);
-  return card(`Key saved for ${p.name}`, `${hint} is in this computer's password vault.`,
-    h("p", { text: "What would you like to use?" }),
+  return card(t("Key saved for {name}", { name: p.name }), t("{hint} is in this computer's password vault.", { hint }),
+    h("p", { text: t("What would you like to use?") }),
     choices([
-      { label: `Use ${p.name}`, recommended: true, detail: p.summary, onclick: () => show("pickmodel", p.id) },
-      { label: "Set up a model on this computer instead",
-        detail: "Private and offline, but slower. Your key stays saved for later.",
+      { label: t("Use {name}", { name: p.name }), recommended: true, detail: t(p.summary), onclick: () => show("pickmodel", p.id) },
+      { label: t("Set up a model on this computer instead"),
+        detail: t("Private and offline, but slower. Your key stays saved for later."),
         onclick: () => show("localcheck") },
     ]),
     actions());
@@ -378,9 +396,10 @@ screens.pickmodel = async (pid) => {
     picker = h("div", { class: "options" }, p.models.map((m) =>
       h("label", { class: "option" },
         h("input", { type: "radio", name: "model", value: m.id, checked: m.id === p.default_model }),
-        h("span", { class: "name", text: m.id + (m.id === p.default_model ? "  (suggested)" : "") }),
-        h("span", { class: "meta", text: `about ${money(m.per_page)} a page (rough), $${m.price_in} / $${m.price_out} per million tokens` }),
-        m.note ? h("span", { class: "note", text: m.note }) : null)));
+        h("span", { class: "name", text: m.id + (m.id === p.default_model ? "  " + t("(suggested)") : "") }),
+        h("span", { class: "meta", text: t("about {cost} a page (rough), ${price_in} / ${price_out} per million tokens",
+          { cost: money(m.per_page), price_in: m.price_in, price_out: m.price_out }) }),
+        m.note ? h("span", { class: "note", text: t(m.note) }) : null)));
     selected = () => (picker.querySelector("input:checked") || {}).value || "";
   } else {
     const live = await api(`/api/models?provider=${encodeURIComponent(pid)}`);
@@ -388,18 +407,18 @@ screens.pickmodel = async (pid) => {
     selected = () => picker.value;
   }
   const status = h("p", { role: "status" });
-  return card(`Choose a model: ${p.name}`, p.summary,
-    p.models.length ? null : h("label", { for: "model", text: "Model (pick one that accepts images)" }),
+  return card(t("Choose a model: {name}", { name: p.name }), t(p.summary),
+    p.models.length ? null : h("label", { for: "model", text: t("Model (pick one that accepts images)") }),
     picker,
-    explain("Prices are the company's list prices; pages full of pictures cost more. You can switch " +
-            "models any time in Settings."),
+    explain(t("Prices are the company's list prices; pages full of pictures cost more. You can switch " +
+            "models any time in Settings.")),
     status,
     actions(h("button", { type: "button", class: "primary", onclick: async () => {
       const model = selected();
-      if (!model) { status.className = "error"; status.textContent = "Choose a model first."; return; }
+      if (!model) { status.className = "error"; status.textContent = t("Choose a model first."); return; }
       await save({ provider: p.id, model });
       finish();
-    } }, "Use this model")));
+    } }, t("Use this model"))));
 };
 
 // --- a model on this computer ---------------------------------------------------------
@@ -408,18 +427,20 @@ screens.localcheck = async () => {
   S.system = await api("/api/system");
   const { system, recommendation: rec, ollama } = S.system;
   const graphics = system.gpus.length
-    ? system.gpus.map((g) => g.integrated ? `${g.name} (built-in, borrows main memory)` : `${g.name} (${g.dedicated_gb} GB of its own)`).join(", ")
-    : "none found";
+    ? system.gpus.map((g) => g.integrated ? t("{name} (built-in, borrows main memory)", { name: g.name })
+      : t("{name} ({gb} GB of its own)", { name: g.name, gb: g.dedicated_gb })).join(", ")
+    : t("none found");
   const facts = h("table", { class: "facts" },
-    [["Processor", system.cpu || "unknown"], ["Memory", `${system.ram_gb} GB`], ["Graphics", graphics],
-     ["Free disk", `${system.disk_free_gb} GB`], ["Ollama", ollama.running ? `running (${ollama.running})` : ollama.program ? "installed, not running" : "not installed yet"]]
-      .map(([k, v]) => h("tr", {}, h("th", { text: k }), h("td", { text: v }))));
+    [["Processor", system.cpu || t("unknown")], ["Memory", `${system.ram_gb} GB`], ["Graphics", graphics],
+     ["Free disk", `${system.disk_free_gb} GB`], ["Ollama", ollama.running ? t("running ({version})", { version: ollama.running })
+       : t(ollama.program ? "installed, not running" : "not installed yet")]]
+      .map(([k, v]) => h("tr", {}, h("th", { text: t(k) }), h("td", { text: v }))));
 
   if (!rec.model) {
-    return card("This computer is too small for a local model", null, facts,
-      rec.reasons.map((r) => h("p", { text: r })),
+    return card(t("This computer is too small for a local model"), null, facts,
+      rec.reasons.map((r) => h("p", { text: t(r) })),
       actions(h("button", { type: "button", class: "primary", onclick: () => show("keyguide", "gemini") },
-        "Get a free Gemini key")));
+        t("Get a free Gemini key"))));
   }
 
   const options = h("div", { class: "options" }, rec.options.map((o) =>
@@ -427,20 +448,20 @@ screens.localcheck = async () => {
       h("input", { type: "radio", name: "local", value: o.model.tag, disabled: !o.fits,
                    checked: o.model.tag === rec.model.tag }),
       h("span", { class: "name", text: `${o.model.name}, ${o.model.download_gb} GB` +
-        (o.model.tag === rec.model.tag ? "  (suggested)" : "") + (o.fits ? "" : "  (too big for this computer)") }),
-      h("span", { class: "meta", text: `Good at: ${o.model.good_at}` }),
-      h("span", { class: "note", text: `Limits: ${o.model.limits}` }))));
-  const list = automatic() ? h("details", {}, h("summary", { text: "See all options" }), options) : options;
+        (o.model.tag === rec.model.tag ? "  " + t("(suggested)") : "") + (o.fits ? "" : "  " + t("(too big for this computer)")) }),
+      h("span", { class: "meta", text: t("Good at: {what}", { what: t(o.model.good_at) }) }),
+      h("span", { class: "note", text: t("Limits: {what}", { what: t(o.model.limits) }) }))));
+  const list = automatic() ? h("details", {}, h("summary", { text: t("See all options") }), options) : options;
 
-  return card("A model for this computer", null, facts,
-    h("h2", { text: `Suggested: ${rec.model.name}, running on the ${rec.runs_on}` }),
-    rec.reasons.map((r) => h("p", { text: r })),
-    rec.warnings.map((w) => h("p", { class: "warn", text: w })),
-    h("h2", { text: "You choose" }), list,
+  return card(t("A model for this computer"), null, facts,
+    h("h2", { text: t("Suggested: {name}, running on the {where}", { name: rec.model.name, where: t(rec.runs_on) }) }),
+    rec.reasons.map((r) => h("p", { text: t(r) })),
+    rec.warnings.map((w) => h("p", { class: "warn", text: t(w) })),
+    h("h2", { text: t("You choose") }), list,
     actions(h("button", { type: "button", class: "primary", onclick: () => {
       S.localModel = (options.querySelector("input:checked") || {}).value || rec.model.tag;
       show("localinstall");
-    } }, "Continue")));
+    } }, t("Continue"))));
 };
 
 // Hidden until start(), which shows it with the llama running under it; stop() ends that.
@@ -463,8 +484,8 @@ function progressArea(waiting) {
 screens.localinstall = () => {
   const o = S.system.ollama;
   if (o.running) return screens.localpull();
-  const progress = progressArea(o.program ? "Starting Ollama" : "Installing Ollama");
-  const go = h("button", { type: "button", class: "primary" }, o.program ? "Start Ollama" : "Install Ollama");
+  const progress = progressArea(t(o.program ? "Starting Ollama" : "Installing Ollama"));
+  const go = h("button", { type: "button", class: "primary" }, t(o.program ? "Start Ollama" : "Install Ollama"));
   go.addEventListener("click", async () => {
     go.disabled = true;
     progress.start();
@@ -481,23 +502,23 @@ screens.localinstall = () => {
     }
   });
   const manual = !o.program && !o.can_install;
-  return card(o.program ? "Start Ollama" : "Install Ollama",
-    "Ollama is the free program that runs AI models on this computer.",
+  return card(t(o.program ? "Start Ollama" : "Install Ollama"),
+    t("Ollama is the free program that runs AI models on this computer."),
     manual
-      ? h("p", {}, "Install it from ", h("a", { href: "https://ollama.com/download", target: "_blank", rel: "noopener noreferrer" }, "ollama.com/download"),
-          ", then press Check again.")
-      : explain("It comes from Ollama's official package (about 1 GB). Windows may ask for permission."),
+      ? h("p", {}, t("Install it from") + " ", h("a", { href: "https://ollama.com/download", target: "_blank", rel: "noopener noreferrer" }, "ollama.com/download"),
+          t(", then press Check again."))
+      : explain(t("It comes from Ollama's official package (about 1 GB). Windows may ask for permission.")),
     progress.node,
     manual
-      ? actions(h("button", { type: "button", class: "primary", onclick: () => replace("localcheck") }, "Check again"))
+      ? actions(h("button", { type: "button", class: "primary", onclick: () => replace("localcheck") }, t("Check again")))
       : actions(go));
 };
 
 screens.localpull = () => {
   const model = S.system.catalog.find((m) => m.tag === S.localModel);
   if (S.system.ollama.models.includes(model.tag)) return screens.localtest();
-  const progress = progressArea(`Downloading ${model.name}`);
-  const go = h("button", { type: "button", class: "primary" }, `Download ${model.name}`);
+  const progress = progressArea(t("Downloading {name}", { name: model.name }));
+  const go = h("button", { type: "button", class: "primary" }, t("Download {name}", { name: model.name }));
   go.addEventListener("click", async () => {
     go.disabled = true;
     progress.start();
@@ -507,7 +528,7 @@ screens.localpull = () => {
         if (j.total) {
           progress.bar.max = j.total;
           progress.bar.value = j.done;
-          progress.text.textContent = `${gb(j.done)} of ${gb(j.total)} GB`;
+          progress.text.textContent = t("{done} of {total} GB", { done: gb(j.done), total: gb(j.total) });
         } else {
           progress.text.textContent = j.message;
         }
@@ -520,18 +541,18 @@ screens.localpull = () => {
       go.disabled = false;
     }
   });
-  return card(`Download ${model.name}`, `${model.download_gb} GB, once.`,
-    explain("On a slow connection this takes a while. You can keep using your computer, and if it " +
-            "stops, pressing Download again continues where it left off."),
+  return card(t("Download {name}", { name: model.name }), t("{gb} GB, once.", { gb: model.download_gb }),
+    explain(t("On a slow connection this takes a while. You can keep using your computer, and if it " +
+            "stops, pressing Download again continues where it left off.")),
     progress.node, actions(go));
 };
 
 screens.localtest = () => {
   const model = S.system.catalog.find((m) => m.tag === S.localModel);
-  const progress = progressArea("Speed test");
+  const progress = progressArea(t("Speed test"));
   const result = h("div");
-  const go = h("button", { type: "button", class: "primary" }, "Run the speed test");
-  const done = h("button", { type: "button", class: "primary", hidden: true }, "Finish");
+  const go = h("button", { type: "button", class: "primary" }, t("Run the speed test"));
+  const done = h("button", { type: "button", class: "primary", hidden: true }, t("Finish"));
   done.addEventListener("click", finish);
   const run = async () => {
     go.disabled = true;
@@ -542,9 +563,9 @@ screens.localtest = () => {
       progress.stop();
       progress.node.hidden = true;
       result.replaceChildren(
-        h("p", { class: r.read_ok ? "ok" : "warn", text: r.read_ok ? "It read the test page correctly." : "It did not read the test page correctly: check its output on your own files." }),
-        h("p", { text: r.verdict }),
-        h("p", { class: "explain", text: `Loading took ${r.load_seconds} s (once per session).` }));
+        h("p", { class: r.read_ok ? "ok" : "warn", text: t(r.read_ok ? "It read the test page correctly." : "It did not read the test page correctly: check its output on your own files.") }),
+        h("p", { text: t(r.verdict) }),
+        h("p", { class: "explain", text: t("Loading took {seconds} s (once per session).", { seconds: r.load_seconds }) }));
       await save({ provider: "ollama", model: model.tag });
       go.hidden = true;
       done.hidden = false;
@@ -557,8 +578,8 @@ screens.localtest = () => {
   };
   go.addEventListener("click", run);
   if (automatic()) setTimeout(run, 0);
-  return card("Speed test", `One made-up page, to see how fast ${model.name} is on this computer.`,
-    explain("The first run loads the model into memory, so it takes longer than later pages."),
+  return card(t("Speed test"), t("One made-up page, to see how fast {name} is on this computer.", { name: model.name }),
+    explain(t("The first run loads the model into memory, so it takes longer than later pages.")),
     progress.node, result, actions(go, done));
 };
 
@@ -571,7 +592,7 @@ async function finish() {
 }
 
 function commandLine() {
-  return h("pre", { text: 'bettermarkitdown "C:\\path\\to\\your file.pdf"' });
+  return h("pre", { text: `bettermarkitdown "${t("C:\\path\\to\\your file.pdf")}"` });
 }
 
 screens.done = async () => {
@@ -581,28 +602,28 @@ screens.done = async () => {
   const p = provider(active.provider);
   const human = audience !== "agent";
   const agent = audience === "agent" || audience === "both";
-  return card("You're set up",
-    p ? `Using ${p.name}${active.model ? ", " + active.model : ""}.` : null,
+  return card(t("You're set up"),
+    p ? t("Using {name}.", { name: p.name + (active.model ? ", " + active.model : "") }) : null,
     human ? [
-      h("h2", { text: "Convert a document" }),
-      h("p", { text: "Add files in your library, convert them, and check and edit the result " +
-        "beside the original." }),
+      h("h2", { text: t("Convert a document") }),
+      h("p", { text: t("Add files in your library, convert them, and check and edit the result " +
+        "beside the original.") }),
       h("div", { class: "actions" },
-        h("button", { type: "button", class: "primary", onclick: () => show("library") }, "Open your library")),
-      explain("From a terminal, the same conversion is:"),
+        h("button", { type: "button", class: "primary", onclick: () => show("library") }, t("Open your library"))),
+      explain(t("From a terminal, the same conversion is:")),
       automatic() ? null : commandLine(),
     ] : null,
-    agent ? [h("h2", { text: "For your AI agent" }), await agentPanel()] : null,
+    agent ? [h("h2", { text: t("For your AI agent") }), await agentPanel()] : null,
     h("div", { class: "actions" },
-      h("button", { type: "button", onclick: () => show("settings") }, "Settings"),
-      h("button", { type: "button", onclick: quit }, "Quit")));
+      h("button", { type: "button", onclick: () => show("settings") }, t("Settings")),
+      h("button", { type: "button", onclick: quit }, t("Quit"))));
 };
 
 screens.settings = async () => {
   await refresh();
   const active = S.state.active;
   const keyRow = (p, k) => h("div", { class: "saved-key" },
-    h("span", {}, h("strong", { text: k.name }), ` (${k.hint})`, k.active ? " - in use" : ""),
+    h("span", {}, h("strong", { text: k.name }), ` (${k.hint})`, k.active ? " - " + t("in use") : ""),
     tierSelect(p, k.tier, async (tier) => {
       await api("/api/key/tier", { provider: p.id, name: k.name, tier });
       replace("settings");
@@ -610,69 +631,81 @@ screens.settings = async () => {
     k.active ? null : h("button", { type: "button", class: "link", onclick: async () => {
       await api("/api/key/use", { provider: p.id, name: k.name });
       replace("settings");
-    } }, "Use this key"),
-    h("button", { type: "button", class: "link", onclick: () => show("keyform", p.id, "replace", k.name) }, "Replace"),
+    } }, t("Use this key")),
+    h("button", { type: "button", class: "link", onclick: () => show("keyform", p.id, "replace", k.name) }, t("Replace")),
     h("button", { type: "button", class: "link", onclick: async () => {
       await api("/api/key/forget", { provider: p.id, name: k.name });
       replace("settings");
-    } }, "Forget"),
-    k.active ? null : h("p", { class: "explain", text: `${k.note[0].toUpperCase()}${k.note.slice(1)}.` }));
+    } }, t("Forget")),
+    k.active ? null : h("p", { class: "explain", text: t(`${k.note[0].toUpperCase()}${k.note.slice(1)}.`) }));
   const rows = S.state.providers.map((p) => {
     const ready = !p.needs_key || p.key_source;
     const listed = p.keys.length && !fromEnvironment(p);
     return h("tr", {},
       h("td", {}, h("strong", { text: p.name })),
-      h("td", { text: p.id === "custom" ? "set it up from the command line, with --base-url"
-        : !p.needs_key ? "no key needed"
-        : fromEnvironment(p) ? `key set in the ${p.key_source} environment variable (change it there)`
-        : listed ? "" : "no key" }, listed ? [
-        p.keys.some((k) => k.active) ? null : h("p", { class: "warn", text: "No key is in use. Choose one." }),
+      h("td", { text: p.id === "custom" ? t("set it up from the command line, with --base-url")
+        : !p.needs_key ? t("no key needed")
+        : fromEnvironment(p) ? t("key set in the {variable} environment variable (change it there)", { variable: p.key_source })
+        : listed ? "" : t("no key") }, listed ? [
+        p.keys.some((k) => k.active) ? null : h("p", { class: "warn", text: t("No key is in use. Choose one.") }),
         ...p.keys.map((k) => keyRow(p, k))] : null),
       h("td", {},
-        p.needs_key && p.key_url && !fromEnvironment(p) ? h("button", { type: "button", class: "link", onclick: () => (p.keys.length ? show("keyform", p.id, "add") : show("keyform", p.id)) }, p.keys.length ? "Add another key" : "Add key") : null,
+        p.needs_key && p.key_url && !fromEnvironment(p) ? h("button", { type: "button", class: "link", onclick: () => (p.keys.length ? show("keyform", p.id, "add") : show("keyform", p.id)) }, t(p.keys.length ? "Add another key" : "Add key")) : null,
         ready && p.id !== "custom" ? h("button", { type: "button", class: "link", onclick: () => p.local ? show("localcheck") : show("pickmodel", p.id) },
-          active.provider === p.id ? "Change model" : "Use") : null));
+          t(active.provider === p.id ? "Change model" : "Use")) : null));
   });
 
   const office = S.state.office;
-  const officeLine = office.word || office.powerpoint
+  const officeLine = t(office.word || office.powerpoint
     ? "Microsoft Office is installed: old .doc and .ppt files will open."
     : office.libreoffice ? "LibreOffice is installed: old .doc and .ppt files will open."
-    : "Neither Microsoft Office nor LibreOffice is installed, so old .doc and .ppt files cannot be opened. New .docx, .pptx and PDF files work regardless.";
+    : "Neither Microsoft Office nor LibreOffice is installed, so old .doc and .ppt files cannot be opened. New .docx, .pptx and PDF files work regardless.");
   const officeStatus = h("p", { role: "status" });
   const installOffice = !office.word && !office.powerpoint && !office.libreoffice && office.can_install_libreoffice
     ? h("button", { type: "button", onclick: async (ev) => {
         ev.target.disabled = true;
         try {
-          await withLlama(officeStatus, "Installing LibreOffice", async () => {
+          await withLlama(officeStatus, t("Installing LibreOffice"), async () => {
             const job = await api("/api/office/install", {});
             await follow(job, (j) => { officeStatus.textContent = j.message; });
           });
           replace("settings");
         } catch (err) { officeStatus.className = "error"; officeStatus.textContent = err.message; ev.target.disabled = false; }
-      } }, "Install LibreOffice (free)") : null;
+      } }, t("Install LibreOffice (free)")) : null;
 
   const help = h("select", { id: "help", onchange: async () => { await save({ help_level: help.value }); } },
     [["assisted", "Assisted: explain each choice"], ["automatic", "Automatic: recommended choices, ask before installing or spending"]]
-      .map(([v, label]) => h("option", { value: v, selected: S.state.settings.help_level === v }, label)));
+      .map(([v, label]) => h("option", { value: v, selected: S.state.settings.help_level === v }, t(label))));
+
+  // "" follows the browser; the header's button switches as well.
+  const language = h("select", { id: "language", onchange: async () => {
+    await save({ language: language.value });
+    applyLanguage();
+    replace("settings");
+  } },
+    [["", t("Same as this browser")], ...Object.entries(LANGUAGES)]
+      .map(([v, label]) => h("option", { value: v, selected: (S.state.settings.language || "") === v, lang: v || null }, label)));
 
   const agentsPart = S.state.settings.audience === "human" ? null
-    : [h("h2", { text: "AI agents" }), await agentPanel()];
+    : [h("h2", { text: t("AI agents") }), await agentPanel()];
   const game = h("input", { type: "checkbox", id: "game", checked: S.state.settings.offer_game,
     onchange: async () => { await save({ offer_game: game.checked }); } });
 
-  return card("Settings", `In use: ${provider(active.provider)?.name || "nothing yet"}${active.model ? ", " + active.model : ""}.`,
-    h("h2", { text: "AI services" }),
+  return card(t("Settings"), t("In use: {what}.", { what: (provider(active.provider)?.name || t("nothing yet")) + (active.model ? ", " + active.model : "") }),
+    h("h2", { text: t("AI services") }),
     h("table", { class: "keys" }, rows),
-    h("h2", { text: "Old Word and PowerPoint files" }),
+    h("h2", { text: t("Old Word and PowerPoint files") }),
     h("p", { text: officeLine }), installOffice, officeStatus,
-    h("h2", { text: "Help" }),
-    h("label", { for: "help", text: "How much help the setup gives" }), help,
+    h("h2", { text: t("Language") }),
+    h("label", { for: "language", text: t("The language of this page") }), language,
+    h("p", { class: "explain", text: t("The command line and the notes inside the Markdown stay in English: AI agents read them.") }),
+    h("h2", { text: t("Help") }),
+    h("label", { for: "help", text: t("How much help the setup gives") }), help,
     agentsPart,
-    h("h2", { text: "While you wait" }),
-    h("label", { class: "check" }, game, " The llama in every wait, and LlamaGame offered during conversions longer than 2 minutes"),
+    h("h2", { text: t("While you wait") }),
+    h("label", { class: "check" }, game, " " + t("The llama in every wait, and LlamaGame offered during conversions longer than 2 minutes")),
     h("div", { class: "actions" },
-      h("button", { type: "button", onclick: () => show("audience") }, "Run setup again"),
+      h("button", { type: "button", onclick: () => show("audience") }, t("Run setup again")),
       backButton()));
 };
 
@@ -686,37 +719,38 @@ async function agentPanel() {
     const installed = a.folders.some((f) => f.installed);
     const foreign = a.folders.some((f) => f.installed === "");
     const button = h("button", { type: "button", class: "link" },
-      installed ? "Update the skill" : "Install the skill");
-    const state = h("td", { text: a.detected ? (installed ? "found, skill installed" : "found on this computer")
-                                             : installed ? "skill installed" : "not found" });
+      t(installed ? "Update the skill" : "Install the skill"));
+    const state = h("td", { text: t(a.detected ? (installed ? "found, skill installed" : "found on this computer")
+                                             : installed ? "skill installed" : "not found") });
     button.addEventListener("click", async () => {
       button.disabled = true;
       try {
         const out = await api("/api/agents/install", { agents: [a.id] });
         const skipped = out.results.find((r) => r.result === "skipped");
         status.className = skipped ? "warn" : "ok";
-        if (!skipped) { state.textContent = a.detected ? "found, skill installed" : "skill installed"; button.textContent = "Update the skill"; }
-        status.textContent = skipped ? `${a.name}: ${skipped.why}.`
-          : `${a.name}: ${out.results.map((r) => `${r.result} in ${r.folder}`).join("; ")}. Restart it to pick it up.`;
+        if (!skipped) { state.textContent = t(a.detected ? "found, skill installed" : "skill installed"); button.textContent = t("Update the skill"); }
+        status.textContent = skipped ? `${a.name}: ${t(skipped.why)}.`
+          : t("{agent}: {done}. Restart it to pick it up.", { agent: a.name,
+            done: out.results.map((r) => t("{result} in {folder}", { result: t(r.result), folder: r.folder })).join("; ") });
       } catch (err) { status.className = "error"; status.textContent = err.message; }
       button.disabled = false;
     });
     return h("tr", {},
       h("td", {}, h("strong", { text: a.name })),
       state,
-      h("td", {}, foreign ? h("span", { class: "warn", text: "another skill has this name" })
+      h("td", {}, foreign ? h("span", { class: "warn", text: t("another skill has this name") })
                           : a.detected || installed ? button : null));
   });
   const mcp = h("details", {},
-    h("summary", { text: "Also give agents tools directly (MCP, optional)" }),
-    h("p", { class: "explain", text: "Agents that speak the Model Context Protocol can call BetterMarkItDown as " +
-      "tools instead of commands. Register it once, with the command shown for your agent:" }),
+    h("summary", { text: t("Also give agents tools directly (MCP, optional)") }),
+    h("p", { class: "explain", text: t("Agents that speak the Model Context Protocol can call BetterMarkItDown as " +
+      "tools instead of commands. Register it once, with the command shown for your agent:") }),
     data.agents.map((a) => [h("h3", { text: a.name }), h("pre", { text: data.mcp_instructions[a.id] })]));
   return h("div", {},
-    h("p", { text: "A skill is a short guide an AI agent reads to use this tool well: look first, ask " +
-      "before spending, check the result against the PDF. It is copied into the folder each agent reads." }),
+    h("p", { text: t("A skill is a short guide an AI agent reads to use this tool well: look first, ask " +
+      "before spending, check the result against the PDF. It is copied into the folder each agent reads.") }),
     h("table", { class: "keys" }, rows), status,
-    h("p", { class: "explain", text: "Agents can check the setup with: bettermarkitdown setup --json" }),
+    h("p", { class: "explain", text: t("Agents can check the setup with:") + " bettermarkitdown setup --json" }),
     mcp);
 }
 
@@ -724,7 +758,7 @@ async function quit() {
   await saveGameRecord();
   try { await api("/api/quit", {}); } catch (_) { /* already stopping */ }
   clearInterval(keepAlive);
-  root.replaceChildren(card("BetterMarkItDown has stopped", "You can close this tab. Open it again from its icon, or with: bettermarkitdown app"));
+  root.replaceChildren(card(t("BetterMarkItDown has stopped"), t("You can close this tab. Open it again from its icon, or with:") + " bettermarkitdown app"));
 }
 
 // --- start ------------------------------------------------------------------------------
@@ -741,6 +775,17 @@ window.addEventListener("beforeunload", (ev) => {
   if (S.unsaved && S.unsaved()) { ev.preventDefault(); ev.returnValue = ""; }
 });
 document.getElementById("nav-quit").addEventListener("click", quit);
+// One click to the other language; Settings also offers "same as this browser".
+document.getElementById("nav-lang").addEventListener("click", async () => {
+  if (!mayLeave()) return;
+  const lang = LANG === "es" ? "en" : "es";
+  S.state.settings.language = lang;
+  applyLanguage();
+  applyTheme(S.state.settings.theme);
+  try { await save({ language: lang }); } catch (_) { /* this page keeps it */ }
+  const [name, args] = S.history[S.history.length - 1] || ["welcome", []];
+  render(name, args);
+});
 // Tell the server the page is still open; it stops on its own a while after the tab closes.
 const keepAlive = setInterval(() => { api("/api/ping").catch(() => {}); }, 20000);
 
@@ -755,5 +800,5 @@ function startScreen() {
 }
 
 refresh().then(startScreen).catch((err) => {
-  root.replaceChildren(card("BetterMarkItDown could not start", null, h("p", { class: "error", text: err.message })));
+  root.replaceChildren(card(t("BetterMarkItDown could not start"), null, h("p", { class: "error", text: err.message })));
 });

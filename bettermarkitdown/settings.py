@@ -16,6 +16,7 @@ from pathlib import Path
 AUDIENCES = ("human", "agent", "both")
 HELP_LEVELS = ("assisted", "automatic")
 THEMES = ("auto", "light", "dark")
+LANGUAGES = ("", "en", "es")       # "" follows the browser
 FILE_KINDS = ("pdf", "docx", "xlsx", "pptx", "md")    # what the llama collects
 
 
@@ -30,6 +31,7 @@ class Settings:
     speed: dict[str, float] = field(default_factory=dict)
     offer_game: bool = True   # the llama in every wait, and LlamaGame in long conversions
     theme: str = "auto"       # the setup page's colours: auto (the system's) | light | dark
+    language: str = ""        # the setup page's language: en | es; "" follows the browser
     # LlamaGame's record, kept here because the browser's storage is new at every launch:
     # files collected by type (in the game and in every wait), the best score, and the
     # longest LlamaRun in metres, and LlamaGame's tries (every third gives a Markdown file).
@@ -86,6 +88,8 @@ def update(**changes) -> Settings:
             raise ValueError(f"help_level must be one of {', '.join(HELP_LEVELS)}")
         if name == "theme" and value not in THEMES:
             raise ValueError(f"theme must be one of {', '.join(THEMES)}")
+        if name == "language" and value not in LANGUAGES:
+            raise ValueError("language must be en, es, or empty to follow the browser")
         if name == "haul" and not (isinstance(value, dict) and all(
                 k in FILE_KINDS and isinstance(v, int) and not isinstance(v, bool) and v >= 0
                 for k, v in value.items())):
