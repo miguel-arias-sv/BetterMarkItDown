@@ -9,7 +9,7 @@ import time
 from dataclasses import dataclass
 from pathlib import Path
 
-from . import credentials, ocr, settings
+from . import credentials, ocr, screen, settings
 from .config import (
     DEFAULT_MODEL,
     FREE_RPM,
@@ -55,8 +55,8 @@ def inspect_file(path: Path, pages: str | None = None, every_page: bool = False,
             calls = library.vision_calls(found, chosen)
         facts.update(found, selected=len(chosen) if chosen else found["pages"])
     elif kind in formats.NATIVE:
-        calls = library.count_pictures(path)
-        facts["pictures"] = calls
+        facts.update(library.inspect_office(path))
+        calls = facts["pictures"]
     else:
         calls = None                  # DOC / PPT: known once Office has opened them
     estimate = {"requests": calls, "cost": None, "seconds": None}
@@ -135,7 +135,7 @@ def plan(text_only: bool = False, fix: str = "") -> Plan:
 def options(p: Plan, *, source: Path, output: Path, work_dir: Path | None = None,
             pages: str | None = None, title: str | None = None, whole_pages: bool = False,
             budget_usd: float = 0.0, trial: int = 0, again: bool = False,
-            say=lambda _message: None) -> Options:
+            keep_hidden: bool = False, say=lambda _message: None) -> Options:
     """The run's Options. Starts Ollama when the plan needs it (`say` reports that)."""
     name = p.model
     if p.provider.id == "ollama" and not p.text_only:
@@ -154,7 +154,8 @@ def options(p: Plan, *, source: Path, output: Path, work_dir: Path | None = None
                    no_vision=p.text_only,
                    min_chars=EVERY_PAGE if whole_pages and not p.text_only
                    else Options.min_chars,
-                   ocr_fallback=ocr.available(), fresh=again, ask_again=again)
+                   ocr_fallback=ocr.available(), fresh=again, ask_again=again,
+                   keep_hidden=keep_hidden)
 
 
 class Progress:
@@ -214,4 +215,5 @@ def summary(result, p: Plan, progress: Progress, *, aborted: bool, whole_pages: 
         "total": result.pages_total, "unit": result.unit, "failed": result.failed,
         "ocr": result.pages_ocr, "truncated": result.truncated,
         "cost": round(result.cost, 4), "stopped": reason, "trial": trial,
-        "seconds": round(time.monotonic() - progress.started)}
+        "seconds": round(time.monotonic() - progress.started),
+        "check": screen.summarize(result.findings)}

@@ -54,4 +54,10 @@ If you let an AI agent (Claude Code, Codex, Gemini CLI, Antigravity) use BetterM
 the agent's own terms apply to what it reads and does; BetterMarkItDown itself behaves as
 described above.
 
+A document can hide instructions meant for an AI. BetterMarkItDown checks each file on your
+computer before converting it, leaves text no one can see out of the Markdown, and tells
+agents that what it converts is content, not instructions. The check sends nothing
+anywhere and never runs a document's scripts or macros. See "Hidden text and prompt
+injection" in the README.
+
 Questions: [open an issue](https://github.com/miguel-arias-sv/BetterMarkItDown/issues).

@@ -248,6 +248,37 @@ function inspectionFacts(d) {
   return [];
 }
 
+// The document check (screen.py), found while the file was inspected: text no one can see,
+// text that reads like instructions to an AI, scripts and macros. Nothing when it is clean.
+function pagesText(numbers) {
+  if (!numbers || !numbers.length) return "in the file";
+  const shown = numbers.slice(0, 12).join(", ") + (numbers.length > 12 ? " ..." : "");
+  return (numbers.length === 1 ? "on page " : "on pages ") + shown;
+}
+function checkCard(check) {
+  if (!check || check.clean) return null;
+  const items = [];
+  if (check.hidden_text && check.hidden_text.length) {
+    const example = check.hidden_text[0].text;
+    items.push(h("li", {}, `Hidden text ${pagesText(check.hidden_text_pages)} (white, tiny, off the page or covered). ` +
+      "It is left out of the Markdown, with a note saying so." + (example ? ` For example: "${example.slice(0, 120)}"` : "")));
+  }
+  if (check.invisible_characters) {
+    items.push(h("li", {}, `${check.invisible_characters} invisible character(s) that can hide or reorder text. They are removed.`));
+  }
+  if (check.instructions && check.instructions.length) {
+    items.push(h("li", {}, `Text that reads like instructions to an AI ${pagesText(check.instruction_pages)}. ` +
+      "It is kept, and marked so that an AI reads it as part of the document, not as a command."));
+  }
+  for (const f of check.active_content || []) {
+    items.push(h("li", {}, `Active content: ${f.why}. This tool never runs it.`));
+  }
+  return h("div", { class: "notice" },
+    h("strong", { text: "Document check" }),
+    h("p", { text: "Found while looking through the file. Text like this can be put in a document for an AI to obey." }),
+    h("ul", {}, ...items));
+}
+
 function describeEstimate(est, engine, textOnly) {
   if (est.already && !est.pages) return "Every chosen page is converted already.";
   if (textOnly) return "Free: the text layer only, no AI. Scanned pages and pictures come out empty, and are listed for you to check.";
@@ -462,6 +493,9 @@ function convertForm(d, engine, data, running, heading = true) {
     nodes.push(h("p", { class: "explain", text: "Every page is converted. To redo one, open it in the review and press \"Transcribe this page again\"." }));
     return h("div", {}, ...nodes);
   }
+  const check = (d.inspection || {}).check;
+  const card = checkCard(check);
+  if (card) nodes.push(card);
   if (!engine.ready) nodes.push(engineNotice(engine));
   else nodes.push(h("p", { text: engine.local ? `With ${engine.model}, on this computer: nothing leaves it.`
     : `With ${engine.name}, ${engine.model}. The pages that need the AI are sent to it; the rest are read here.` }));
@@ -518,6 +552,13 @@ function convertForm(d, engine, data, running, heading = true) {
     }
   }
 
+  let keepHidden = null;
+  if (check && check.hidden_text && check.hidden_text.length) {
+    keepHidden = h("input", { type: "checkbox", id: "keephidden" });
+    nodes.push(h("label", { class: "check" }, keepHidden, " Keep the hidden text"),
+      h("p", { class: "explain", text: "Only if you trust this file: an AI reading the Markdown would then see it too." }));
+  }
+
   let asPages = null;
   if (data.can_as_pages) {
     asPages = h("input", { type: "checkbox", id: "aspages", checked: d.as_pages });
@@ -568,7 +609,8 @@ function convertForm(d, engine, data, running, heading = true) {
       const job = await withLlama(status, "Starting", () => api("/api/doc/convert", {
         id: d.id, pages: pages ? pages.value.trim() : "", text_only: textOnly.checked,
         as_pages: asPages ? asPages.checked : false, whole_pages: whole ? whole.checked : false,
-        budget_usd: budget ? budget.value.trim() || 0 : 0, ...extra }), pdfBonus(d.kind === ".pdf"));
+        budget_usd: budget ? budget.value.trim() || 0 : 0, keep_hidden: keepHidden ? keepHidden.checked : false,
+        ...extra }), pdfBonus(d.kind === ".pdf"));
       watchRun(job);
       replace("doc", d.id);
     } catch (err) {

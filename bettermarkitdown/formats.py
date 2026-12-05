@@ -29,7 +29,7 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from . import core
+from . import core, screen
 from . import notes as study
 from .config import Options, Result
 from .prompts import FIGURE_PROMPT, describes_figures
@@ -88,7 +88,18 @@ def convert_office(opts: Options, on_event: core.Event | None = None,
     opts.output.parent.mkdir(parents=True, exist_ok=True)
 
     client = core.vision_client(opts)
-    text = MarkItDown(enable_plugins=False).convert(str(source),
+    # The document check (screen.py): MarkItDown passes on Word's hidden, white and
+    # tiny text, so it reads a copy with those runs taken out.
+    read_from = source
+    found: list = []
+    if source.suffix.lower() in (".docx", ".pptx"):
+        report, clean = screen.check_office(
+            source, clean_to=None if opts.keep_hidden
+            else work_dir / f"{source.stem}.checked{source.suffix.lower()}")
+        found = [f for f in report.findings
+                 if not (opts.keep_hidden and f.kind == "hidden-text")]
+        read_from = clean or source
+    text = MarkItDown(enable_plugins=False).convert(str(read_from),
                                                     keep_data_uris=True).text_content or ""
     # Word's equations come through as $...$ formulas, so only money is escaped here.
     text = study.escape_money(text)
@@ -148,7 +159,12 @@ def convert_office(opts: Options, on_event: core.Event | None = None,
 
     replacements = iter(blocks)
     body = _PICTURE.sub(lambda _m: next(replacements), text).strip()
-    header = (f"# {opts.title or source.stem}\n\n<!-- Converted from "
+    body, more = screen.check_text(body, None)
+    found += more
+    result.findings = found
+    core.write_check_report(opts.output, found)
+    header = (f"# {opts.title or source.stem}\n\n{core.check_header(found, opts.output)}"
+              "<!-- Converted from "
               f"{(original or source).name} with "
               f"BetterMarkItDown ({opts.model if client else 'text only'}) on "
               f"{time.strftime('%Y-%m-%d %H:%M')} -->\n\n")

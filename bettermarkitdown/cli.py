@@ -23,7 +23,7 @@ import sys
 from dataclasses import asdict
 from pathlib import Path
 
-from . import __version__, credentials, ocr
+from . import __version__, credentials, ocr, screen
 from .config import (
     DEFAULT_MODEL,
     Options,
@@ -36,7 +36,7 @@ from .config import (
     redact,
     resolve_endpoint,
 )
-from .core import Meter, list_models
+from .core import Meter, check_report_path, list_models
 from .providers import PROVIDERS, get_provider, known_price, model_note
 from .runs import EVERY_PAGE
 
@@ -124,6 +124,9 @@ def build_parser() -> argparse.ArgumentParser:
                              "the whole document. Those pages stay done and cached")
 
     parser.add_argument("--no-vision", action="store_true", help="text only, no API calls")
+    parser.add_argument("--keep-hidden-text", dest="keep_hidden", action="store_true",
+                        help="keep text no one can see on the page (white, tiny, off the "
+                             "page, covered). By default it is left out, with a note")
     parser.add_argument("--no-page-images", dest="save_images", action="store_false",
                         help="do not save a PNG of each scanned page")
     parser.add_argument("--no-ocr-fallback", dest="ocr_fallback", action="store_false",
@@ -394,6 +397,8 @@ def inspect_command(argv: list[str]) -> int:
               f"figures, {len(found['outline'])} outline entries.")
     elif calls is not None:
         print(f"{path.name}: {calls} picture(s).")
+    for line in screen.describe(found.get("check")):
+        print(f"Document check: {line}")
     who = f"{status['name']}, {status['model']}" if status["ready"] else "no AI service yet"
     cost = f", about ${estimate['cost']:.2f}" if estimate["cost"] else ""
     time_left = f", roughly {estimate['seconds'] // 60} min" if estimate["seconds"] else ""
@@ -667,7 +672,7 @@ def main(argv: list[str] | None = None) -> int:
         price_in=args.price_in, price_out=args.price_out, estimate=args.estimate,
         no_vision=args.no_vision, save_images=args.save_images,
         ocr_fallback=args.ocr_fallback and ocr.available(), fresh=args.fresh,
-        study_notes=args.study_notes,
+        study_notes=args.study_notes, keep_hidden=args.keep_hidden,
     )
 
     doc = None
@@ -779,6 +784,13 @@ def main(argv: list[str] | None = None) -> int:
               f"and are incomplete: {', '.join(str(n) for n in result.truncated)}")
         print("   Each one ends with a note saying so, and --verify flags it. Finish those "
               "pages by hand from the PDF (edit <work-dir>/pages/NNNN.md).")
+
+    checked = screen.lines(result.findings)
+    if checked:
+        print("\nDocument check (hidden text and prompt injection):")
+        for line in checked:
+            print(f"   {line}")
+        print(f"   Details: {check_report_path(result.output)}")
 
     if result.failed:
         print(f"\n!! {len(result.failed)} page(s) produced no transcription and are NOT in "

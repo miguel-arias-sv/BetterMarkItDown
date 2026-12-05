@@ -220,6 +220,9 @@ class Options:
     # Ask the model again instead of reusing its cached answer ("transcribe this page
     # again" on the setup page). Pays for every page it redoes.
     ask_again: bool = False
+    # Text a person cannot see (white, tiny, off the page, covered) is left out of the
+    # Markdown, with a note where it was (screen.py). True keeps it: the person chooses.
+    keep_hidden: bool = False
 
     def resolved_work_dir(self) -> Path:
         return self.work_dir or self.output.parent / (self.output.stem + "_work")
@@ -278,3 +281,4 @@ class Result:
     cost: float = 0.0
     stopped_reason: str = ""
     unit: str = "page"          # what the counts above count: pages, or pictures (DOCX/PPTX)
+    findings: list = field(default_factory=list)   # the document check's (screen.Finding)
