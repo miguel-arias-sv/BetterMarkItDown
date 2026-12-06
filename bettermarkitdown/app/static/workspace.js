@@ -104,7 +104,7 @@ function engineNotice(engine) {
   return h("p", { class: "notice", text: engine.local
     ? t("Converting with {model} on this computer: nothing leaves it.", { model: engine.model })
     : t("Converting with {name} ({model}). Pages that need the AI are sent to it; " +
-      "the rest are read on this computer.", { name: engine.name, model: engine.model }) +
+      "the rest are read on this computer.", { name: t(engine.name), model: engine.model }) +
       (engine.key_name ? " " + t("Key in use: {name}, {note}.", { name: engine.key_name, note: t(engine.key_note) }) : "") });
 }
 
@@ -297,7 +297,7 @@ function describeEstimate(est, engine, textOnly) {
       (est.seconds ? " " + t("Roughly {time}: a key marked free goes slowly, to stay under its limits.", { time: duration(est.seconds) }) : "");
   }
   if (est.cost !== null) return t("About {n}: about {cost} at {model}'s list price. Rough: pages full of detail cost more.", { n, cost: money(est.cost), model: engine.model });
-  return t("About {n}. There is no price list for {model} here: check {name}'s billing page.", { n, model: engine.model, name: engine.name });
+  return t("About {n}. There is no price list for {model} here: check {name}'s billing page.", { n, model: engine.model, name: t(engine.name) });
 }
 
 // After a daily limit: offered, never done for the person, because another key can cost
@@ -429,7 +429,11 @@ screens.doc = async (id, page) => {
   const intro = [KINDS[d.kind], d.pages ? plural(d.pages, "page") : "", size(d.size), t("added {date}", { date: d.added.slice(0, 10) })]
     .filter(Boolean).join(" · ");
   const body = [];
-  const looking = data.inspecting && data.inspecting.status === "running";
+  // A look the server only just started (a file added from the command line or by an
+  // agent) can be over before this answer is sent: follow it anyway, or the page shows
+  // neither the file's facts nor its document check until it is opened again.
+  const unseen = !Object.keys(d.inspection || {}).length;
+  const looking = data.inspecting && (data.inspecting.status === "running" || unseen);
   const facts = looking ? [inspectingPanel(data.inspecting, id, d.kind === ".pdf")] : inspectionFacts(d);
   if (!beside) body.push(...facts);
 
@@ -505,7 +509,7 @@ function convertForm(d, engine, data, running, heading = true) {
   if (card) nodes.push(card);
   if (!engine.ready) nodes.push(engineNotice(engine));
   else nodes.push(h("p", { text: engine.local ? t("With {model}, on this computer: nothing leaves it.", { model: engine.model })
-    : t("With {name}, {model}. The pages that need the AI are sent to it; the rest are read here.", { name: engine.name, model: engine.model }) }));
+    : t("With {name}, {model}. The pages that need the AI are sent to it; the rest are read here.", { name: t(engine.name), model: engine.model }) }));
 
   const estimateLine = h("p", { class: "explain", role: "status" });
   let timer = null;
@@ -575,7 +579,7 @@ function convertForm(d, engine, data, running, heading = true) {
 
   // A key marked free is only the person's word, so the cap still counts at list price.
   const capNote = () => (engine.key_tier === "free"
-    ? t("On a key marked free this counts at list price, in case {name} bills the key after all. The run stops cleanly; pages done so far are kept.", { name: engine.name })
+    ? t("On a key marked free this counts at list price, in case {name} bills the key after all. The run stops cleanly; pages done so far are kept.", { name: t(engine.name) })
     : t("The run stops cleanly once it has spent this much; pages done so far are kept."));
   const capLine = h("p", { class: "explain", text: capNote() });
   let budget = null;

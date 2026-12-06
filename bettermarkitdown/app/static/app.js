@@ -227,7 +227,7 @@ function actions(...buttons) { return h("div", { class: "actions" }, ...buttons,
 
 function providerSelect(selected, onchange) {
   const select = h("select", { id: "provider", onchange: () => onchange(select.value) },
-    keyProviders().map((p) => h("option", { value: p.id, selected: p.id === selected }, p.name)));
+    keyProviders().map((p) => h("option", { value: p.id, selected: p.id === selected }, t(p.name))));
   return select;
 }
 
@@ -302,12 +302,12 @@ screens.nokey = () => card(t("No problem. There are two free ways to start"), nu
 
 screens.keyguide = (pid) => {
   const p = provider(pid || "gemini");
-  return card(t("Get an API key: {name}", { name: p.name }), null,
+  return card(t("Get an API key: {name}", { name: t(p.name) }), null,
     h("label", { for: "provider", text: t("Company") }),
     providerSelect(p.id, (id) => replace("keyguide", id)),
     h("ol", {}, p.key_steps.map((step) => h("li", { text: t(step) }))),
     h("p", {}, h("a", { href: p.key_url, target: "_blank", rel: "noopener noreferrer" },
-      t("Open the {name} key page", { name: p.name })), " " + t("(opens in a new tab).")),
+      t("Open the {name} key page", { name: t(p.name) })), " " + t("(opens in a new tab).")),
     explain(t("Keep the key private, like a password. Anyone with it can spend on your account.")),
     actions(h("button", { type: "button", class: "primary", onclick: () => show("keyform", p.id) },
       t("I have my key"))));
@@ -357,12 +357,12 @@ screens.keyform = (pid, mode, target) => {
   return card(t("Add your API key"), null,
     mode ? null : h("label", { for: "provider", text: t("Company") }),
     mode ? null : providerSelect(p.id, (id) => replace("keyform", id)),
-    !p.ready ? h("p", { class: "warn", text: t("{name} needs an add-on that is not installed yet.", { name: p.name }) }) : null,
+    !p.ready ? h("p", { class: "warn", text: t("{name} needs an add-on that is not installed yet.", { name: t(p.name) }) }) : null,
     naming ? h("label", { for: "key-name", text: t("A name for this key") }) : null, nameInput,
     h("label", { for: "key", text: t("Key") }), input,
     tierInput ? h("label", { text: t("What kind of key is this?") }, tierInput) : null,
     tierInput ? h("p", { class: "explain", text: t("The tool cannot tell by itself. A free key's runs show as free; on the free tier, " +
-        "{name} may use your documents to improve its products.", { name: p.name }) }) : null,
+        "{name} may use your documents to improve its products.", { name: t(p.name) }) }) : null,
     fromEnvironment(p)
       ? h("p", { class: "warn", text: t("A key is already set in the {variable} environment variable, " +
           "and it takes precedence over a key saved here. Change or remove that variable to use this one.", { variable: p.key_source }) })
@@ -377,10 +377,10 @@ screens.keyform = (pid, mode, target) => {
 
 screens.keydone = (pid, hint) => {
   const p = provider(pid);
-  return card(t("Key saved for {name}", { name: p.name }), t("{hint} is in this computer's password vault.", { hint }),
+  return card(t("Key saved for {name}", { name: t(p.name) }), t("{hint} is in this computer's password vault.", { hint }),
     h("p", { text: t("What would you like to use?") }),
     choices([
-      { label: t("Use {name}", { name: p.name }), recommended: true, detail: t(p.summary), onclick: () => show("pickmodel", p.id) },
+      { label: t("Use {name}", { name: t(p.name) }), recommended: true, detail: t(p.summary), onclick: () => show("pickmodel", p.id) },
       { label: t("Set up a model on this computer instead"),
         detail: t("Private and offline, but slower. Your key stays saved for later."),
         onclick: () => show("localcheck") },
@@ -407,7 +407,7 @@ screens.pickmodel = async (pid) => {
     selected = () => picker.value;
   }
   const status = h("p", { role: "status" });
-  return card(t("Choose a model: {name}", { name: p.name }), t(p.summary),
+  return card(t("Choose a model: {name}", { name: t(p.name) }), t(p.summary),
     p.models.length ? null : h("label", { for: "model", text: t("Model (pick one that accepts images)") }),
     picker,
     explain(t("Prices are the company's list prices; pages full of pictures cost more. You can switch " +
@@ -603,7 +603,7 @@ screens.done = async () => {
   const human = audience !== "agent";
   const agent = audience === "agent" || audience === "both";
   return card(t("You're set up"),
-    p ? t("Using {name}.", { name: p.name + (active.model ? ", " + active.model : "") }) : null,
+    p ? t("Using {name}.", { name: t(p.name) + (active.model ? ", " + active.model : "") }) : null,
     human ? [
       h("h2", { text: t("Convert a document") }),
       h("p", { text: t("Add files in your library, convert them, and check and edit the result " +
@@ -642,7 +642,7 @@ screens.settings = async () => {
     const ready = !p.needs_key || p.key_source;
     const listed = p.keys.length && !fromEnvironment(p);
     return h("tr", {},
-      h("td", {}, h("strong", { text: p.name })),
+      h("td", {}, h("strong", { text: t(p.name) })),
       h("td", { text: p.id === "custom" ? t("set it up from the command line, with --base-url")
         : !p.needs_key ? t("no key needed")
         : fromEnvironment(p) ? t("key set in the {variable} environment variable (change it there)", { variable: p.key_source })
@@ -691,7 +691,7 @@ screens.settings = async () => {
   const game = h("input", { type: "checkbox", id: "game", checked: S.state.settings.offer_game,
     onchange: async () => { await save({ offer_game: game.checked }); } });
 
-  return card(t("Settings"), t("In use: {what}.", { what: (provider(active.provider)?.name || t("nothing yet")) + (active.model ? ", " + active.model : "") }),
+  return card(t("Settings"), t("In use: {what}.", { what: (t(provider(active.provider)?.name) || t("nothing yet")) + (active.model ? ", " + active.model : "") }),
     h("h2", { text: t("AI services") }),
     h("table", { class: "keys" }, rows),
     h("h2", { text: t("Old Word and PowerPoint files") }),

@@ -76,7 +76,7 @@ DICTIONARIES.es = {
     "Rápido, y bueno con gráficos y matemáticas. El nivel gratuito tiene límites diarios, y Google puede usar los documentos del nivel gratuito para mejorar sus productos.",
   "Use a model on this computer": "Usar un modelo en esta computadora",
   "Private and offline, but slower, and weaker on graphs. The next step finds a model that fits this computer.":
-    "Privado y sin conexión, pero más lento y más flojo con gráficos. El siguiente paso busca un modelo que quepa en esta computadora.",
+    "Privado y sin conexión, pero más lento y menos recomendado cuando hay gráficos. El siguiente paso busca un modelo que quepa en esta computadora.",
   "Get an API key: {name}": "Obtener una clave de API: {name}",
   "Company": "Empresa",
   "Open the {name} key page": "Abrir la página de claves de {name}",
@@ -210,7 +210,11 @@ DICTIONARIES.es = {
   "Assisted: explain each choice": "Asistida: explicar cada opción",
   "Automatic: recommended choices, ask before installing or spending":
     "Automática: opciones recomendadas, preguntar antes de instalar o gastar",
-  "Same as this browser": "La de este navegador",
+  "Same as this browser": "El de este navegador",
+  "OpenAI (ChatGPT models)": "OpenAI (modelos de ChatGPT)",
+  "OpenRouter (many models, one key)": "OpenRouter (muchos modelos, una clave)",
+  "Ollama (on this computer)": "Ollama (en esta computadora)",
+  "Other OpenAI-compatible server": "Otro servidor compatible con OpenAI",
   "AI agents": "Agentes de IA",
   "In use: {what}.": "En uso: {what}.",
   "nothing yet": "nada todavía",
@@ -267,7 +271,7 @@ DICTIONARIES.es = {
   // --- the library and a conversion -------------------------------------------------------------
   "{done} of {total}": "{done} de {total}",
   "reading page {pages}": "leyendo la página {pages}",
-  "about {time} left": "faltan unos {time}",
+  "about {time} left": "faltan alrededor de {time}",
   "timing the first page": "midiendo la primera página",
   "timing the first picture": "midiendo la primera imagen",
   "{cost} so far": "{cost} hasta ahora",
@@ -307,8 +311,8 @@ DICTIONARIES.es = {
   "Equations set as pictures": "Ecuaciones como imágenes",
   "Figures": "Figuras",
   "Chapters": "Capítulos",
-  "{n}: the AI reads these whole": "{n}: la IA las lee completas",
-  "{pages}: the AI reads these whole too": "{pages}: la IA también las lee completas",
+  "{n}: the AI reads these whole": "{n}: la IA lee completa cada una",
+  "{pages}: the AI reads these whole too": "{pages}: la IA también lee completa cada una",
   "{n}: the AI describes each one": "{n}: la IA describe cada una",
   "{n} entry in its outline": "{n} entrada en su índice",
   "{n} entries in its outline": "{n} entradas en su índice",
@@ -356,17 +360,17 @@ DICTIONARIES.es = {
   "Free: every chosen page has a text layer and no figures, so the AI is not needed.":
     "Gratis: todas las páginas elegidas tienen capa de texto y no tienen figuras, así que no hace falta la IA.",
   "About {n}: roughly {time} on this computer, from its speed test. Free.":
-    "Unas {n}: aproximadamente {time} en esta computadora, según su prueba de velocidad. Gratis.",
+    "Alrededor de {n}: aproximadamente {time} en esta computadora, según su prueba de velocidad. Gratis.",
   "About {n}. Free; the time left shows once the first page is done.":
-    "Unas {n}. Gratis; el tiempo restante se muestra cuando termine la primera página.",
+    "Alrededor de {n}. Gratis; el tiempo restante se muestra cuando termine la primera página.",
   "About {n}: free, on your key {key}, within its daily limits.":
-    "Unas {n}: gratis, con tu clave {key}, dentro de sus límites diarios.",
+    "Alrededor de {n}: gratis, con tu clave {key}, dentro de sus límites diarios.",
   "Roughly {time}: a key marked free goes slowly, to stay under its limits.":
     "Aproximadamente {time}: una clave marcada como gratuita va despacio, para no pasarse de sus límites.",
   "About {n}: about {cost} at {model}'s list price. Rough: pages full of detail cost more.":
-    "Unas {n}: cerca de {cost} al precio de lista de {model}. Aproximado: las páginas con mucho detalle cuestan más.",
+    "Alrededor de {n}: cerca de {cost} al precio de lista de {model}. Aproximado: las páginas con mucho detalle cuestan más.",
   "About {n}. There is no price list for {model} here: check {name}'s billing page.":
-    "Unas {n}. Aquí no hay lista de precios para {model}: revisa la página de facturación de {name}.",
+    "Alrededor de {n}. Aquí no hay lista de precios para {model}: revisa la página de facturación de {name}.",
   "Now using {name}: {note}. Convert again to continue; finished pages are kept.":
     "Ahora se usa {name}: {note}. Convierte de nuevo para continuar; las páginas terminadas se conservan.",
   "Switch to {name}": "Cambiar a {name}",
@@ -389,7 +393,7 @@ DICTIONARIES.es = {
   "Converted on {when}, as text only: the pictures are saved next to the result, without a description.":
     "Convertido el {when}, solo como texto: las imágenes se guardan junto al resultado, sin descripción.",
   "Tried {done} of {total} on {when}, in {time}, {used}.": "Se probaron {done} de {total} el {when}, en {time}, {used}.",
-  "Converted {done} of {total} on {when}, in {time}, {used}.": "Se convirtieron {done} de {total} el {when}, en {time}, {used}.",
+  "Converted {done} of {total} on {when}, in {time}, {used}.": "Convertidas: {done} de {total}, el {when}, en {time}, {used}.",
   "It cost {cost}.": "Costó {cost}.",
   "Free: nothing was paid for.": "Gratis: no se pagó nada.",
   "Shown as free: you marked the key {key} as free.": "Se muestra como gratis: marcaste la clave {key} como gratuita.",
@@ -444,7 +448,7 @@ DICTIONARIES.es = {
   "Read every page with the AI (best for maths)": "Leer cada página con la IA (lo mejor para matemáticas)",
   "Otherwise only scanned pages and figures go to the AI, and the rest is read from the PDF's text layer, for free. That layer often garbles formulas, so for a maths-heavy book this is worth one request per page.":
     "Si no, solo las páginas escaneadas y las figuras van a la IA, y el resto se lee gratis de la capa de texto del PDF. Esa capa suele estropear las fórmulas, así que para un libro con muchas matemáticas vale la pena una solicitud por página.",
-  "all {n}": "las {n}",
+  "all {n}": "todas ({n})",
   "For example 1-20, or 3,5,9-12. Pages already converted are kept and skipped.":
     "Por ejemplo 1-20, o 3,5,9-12. Las páginas ya convertidas se conservan y se saltan.",
   "Whole file": "Todo el archivo",
@@ -510,8 +514,8 @@ DICTIONARIES.es = {
   "Show the page": "Mostrar la página",
 
   // --- the games --------------------------------------------------------------------------------
-  "Collected so far: {total} file from {types} of {all} types": "Juntado hasta ahora: {total} archivo de {types} de {all} tipos",
-  "Collected so far: {total} files from {types} of {all} types": "Juntado hasta ahora: {total} archivos de {types} de {all} tipos",
+  "Collected so far: {total} file from {types} of {all} types": "Juntado hasta ahora: {total} archivo, de {types} de los {all} tipos",
+  "Collected so far: {total} files from {types} of {all} types": "Juntado hasta ahora: {total} archivos, de {types} de los {all} tipos",
   "Markdown files: LlamaRun gives 6 at each signpost and 3 for three tries in a row without one; LlamaGame gives 3 at each signpost and 1 for every fourth try":
     "Archivos Markdown: LlamaRun da 6 en cada letrero y 3 por tres intentos seguidos sin ninguno; LlamaGame da 3 en cada letrero y 1 cada cuatro intentos",
   "{n} more try to win {prize}": "{n} intento más para ganar {prize}",
@@ -617,7 +621,7 @@ MESSAGES.es = {
     "Solo lee. Se salta los gráficos y las imágenes, conservando solo su pie, y no escribe títulos ni números de página. En nuestras pruebas se equivocó en una fórmula y dos veces omitió una línea, así que compara sus páginas con el original. En una Mac de 8 GB nunca hubo memoria libre suficiente para cargarlo.",
   "Text, tables and formulas: all read correctly in our tests.": "Texto, tablas y fórmulas: todo se leyó bien en nuestras pruebas.",
   "Weak on graphs: it gave a textbook chart one line and skipped a slide's two graphs entirely. Check every figure.":
-    "Flojo con gráficos: a un gráfico de un libro le dedicó una línea y se saltó por completo los dos gráficos de una diapositiva. Revisa cada figura.",
+    "Menos recomendado cuando hay gráficos: a un gráfico de un libro le dedicó una línea y se saltó por completo los dos gráficos de una diapositiva. Revisa cada figura.",
   "The most accurate local option: described a textbook chart almost as well as Gemini, with axes and formulas.":
     "La opción local más precisa: describió un gráfico de un libro casi tan bien como Gemini, con ejes y fórmulas.",
   "Still skipped a slide's two hand-drawn graphs entirely, and is slow without a graphics card (2-3 minutes a page on a laptop processor).":
@@ -675,7 +679,7 @@ MESSAGES.es = {
   "Installing LibreOffice. Windows will ask for permission.": "Instalando LibreOffice. Windows pedirá permiso.",
   "Install LibreOffice from {url}.": "Instala LibreOffice desde {url}.",
   "{feel}. About {seconds} s per page, running {where}; a 100-page book would take about {book}.":
-    "{feel}. Unos {seconds} s por página, funcionando {where}; un libro de 100 páginas tardaría unos {book}.",
+    "{feel}. Unos {seconds} s por página, funcionando {where}; un libro de 100 páginas tardaría alrededor de {book}.",
   "Quick": "Rápido",
   "Usable": "Usable",
   "Slow: fine for a chapter, a whole book takes hours": "Lento: bien para un capítulo, un libro entero tarda horas",

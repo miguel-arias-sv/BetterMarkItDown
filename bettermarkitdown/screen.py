@@ -177,6 +177,11 @@ def instruction_like(text: str) -> list[str]:
     for pattern in _INSTRUCTIONS:
         for match in pattern.finditer(plain):
             start, end = max(0, match.start() - 60), min(len(plain), match.end() + 60)
+            # Widen to whole words, so an excerpt never starts or ends mid-word.
+            while start > 0 and not plain[start - 1].isspace():
+                start -= 1
+            while end < len(plain) and not plain[end].isspace():
+                end += 1
             found.append(" ".join(plain[start:end].split()))
     return found
 

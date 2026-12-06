@@ -193,6 +193,16 @@ def test_a_key_marked_free_goes_slowly_and_says_how_long(two_keys, monkeypatch, 
     assert runs.inspect_file(pdf)["estimate"]["seconds"] is None
 
 
+def test_a_text_only_run_uses_no_speed_test_estimate(monkeypatch):
+    from bettermarkitdown import settings
+
+    monkeypatch.setenv("BMID_PROVIDER", "ollama")
+    monkeypatch.setenv("BMID_MODEL", "glm-ocr:q8_0")
+    settings.update(speed={"glm-ocr:q8_0": 64.0})
+    # The speed test timed the model; text-only never calls it, so it gives no first ETA.
+    assert runs.plan(text_only=True).prior_seconds is None
+
+
 def run_from_the_command_line(monkeypatch, tmp_path, args, stopped=""):
     seen = []
 

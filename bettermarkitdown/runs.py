@@ -128,7 +128,8 @@ def plan(text_only: bool = False, fix: str = "") -> Plan:
     provider, base_url = resolve_endpoint()
     model = get_model(None, provider.id)
     return Plan(provider, base_url, get_api_key(provider=provider.id), model, text_only,
-                settings.load().speed.get(model) if provider.local else None,
+                # The speed test timed the model: a text-only run doesn't use it.
+                settings.load().speed.get(model) if provider.local and not text_only else None,
                 *key_choice(provider.id))
 
 
