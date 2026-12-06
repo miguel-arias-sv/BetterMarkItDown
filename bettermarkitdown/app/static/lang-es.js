@@ -572,7 +572,7 @@ MESSAGES.es = {
   "Twice the price of 3.6 for no gain measured here.": "El doble del precio de 3.6 sin mejora medida aquí.",
   "Cheapest Gemini; expect more slips in dense maths and small print.":
     "El Gemini más barato; espera más errores en matemáticas densas y letra pequeña.",
-  "Cheap and older; fine for clean text, weaker on notation.": "Barato y más antiguo; bien para texto limpio, más flojo con la notación.",
+  "Cheap and older; fine for clean text, weaker on notation.": "Más barato, aunque más antiguo. Funciona bien para texto sencillo; menos recomendado cuando hay notación matemática.",
   "Older generation; a fallback if a newer model misbehaves.": "Generación anterior; un respaldo si un modelo más nuevo falla.",
   "Widely used, reliable service; untested here, so convert a few pages first.":
     "Servicio muy usado y confiable; no probado aquí, así que convierte primero unas pocas páginas.",
