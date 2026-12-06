@@ -11,6 +11,8 @@
 "use strict";
 
 const Game = (() => {
+  // The page's translator (i18n.js) by another name: here `t` is a canvas, as it is drawn on.
+  const tr = (text, vars) => t(text, vars);
   const W = 160, H = 90, GROUND = 78;          // drawn at 2x and up, with crisp pixels
   const COLORS = { o: "#4a3020", c: "#f4e9cf", b: "#c99a6b", e: "#1b1b1b", p: "#e9a3a8",
                    w: "#ffffff", l: "#9db7d6", g: "#b8b8b8", r: "#b8322c", k: "#2b2b2b",
@@ -158,6 +160,11 @@ const Game = (() => {
     "-": ".../.../.../###", "+": ".../.../.#./###/.#.", "/": "..#/..#/.#./.#./.#./#../#..",
     "(": ".#/#./#./#./#./#./.#", ")": "#./.#/.#/.#/.#/.#/#.", "·": "./././#", "=": "..../..../####/..../####",
     "%": "##..#/##.#./..#../..#../.#.../#.##./...##",
+    "á": "...#./..#../.###./....#/.####/#...#/.####", "é": "...#./..#../.###./#...#/#####/#..../.###.",
+    "í": "..#/.#./.../.#./.#./.#./.#.", "ó": "...#./..#../.###./#...#/#...#/#...#/.###.",
+    "ú": "...#./..#../#...#/#...#/#...#/#...#/.####", "ü": ".#.#./...../#...#/#...#/#...#/#...#/.####",
+    "ñ": ".##.#/#.##./####./#...#/#...#/#...#/#...#",
+    "¡": "#/./#/#/#/#/#", "¿": "..#../...../..#../.#.../#..../#...#/.###.",
   };
   const font = {};
   for (const [ch, rows] of Object.entries(GLYPHS)) {
@@ -254,13 +261,14 @@ const Game = (() => {
     const total = ALL_KINDS.reduce((n, k) => n + (haul[k.id] || 0), 0);
     const types = ALL_KINDS.filter((k) => haul[k.id]).length;
     const lead = document.createElement("span");
-    lead.textContent = `Collected so far: ${total} file${total === 1 ? "" : "s"} from ${types} of ${ALL_KINDS.length} types`;
+    lead.textContent = tr(total === 1 ? "Collected so far: {total} file from {types} of {all} types"
+      : "Collected so far: {total} files from {types} of {all} types", { total, types, all: ALL_KINDS.length });
     node.replaceChildren(lead, ...ALL_KINDS.map((k) => {
       const chip = document.createElement("span");
       chip.className = `chip ${k.id}`;
       chip.textContent = `${k.label} ${haul[k.id] || 0}`;
-      if (k === MD) chip.title = "Markdown files: LlamaRun gives 6 at each signpost and 3 for three tries in a row " +
-        "without one; LlamaGame gives 3 at each signpost and 1 for every fourth try";
+      if (k === MD) chip.title = tr("Markdown files: LlamaRun gives 6 at each signpost and 3 for three tries in a row " +
+        "without one; LlamaGame gives 3 at each signpost and 1 for every fourth try");
       return chip;
     }));
   }
@@ -282,7 +290,7 @@ const Game = (() => {
 
   const hit = (a, b) => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
   const solid = (o) => ({ x: o.x + 1, y: o.y + 1, w: o.w - 2, h: o.h - 1 });
-  const triesTo = (n, prize) => `${n} more ${n === 1 ? "try" : "tries"} to win ${prize}`;
+  const triesTo = (n, prize) => tr(n === 1 ? "{n} more try to win {prize}" : "{n} more tries to win {prize}", { n, prize });
 
   function drawFile(x, px, py, color) {
     px = Math.round(px);
@@ -453,10 +461,10 @@ const Game = (() => {
         ctx.fillStyle = "rgba(20, 30, 45, 0.78)";
         ctx.fillRect(0, top, W, note ? 27 : 20);
         tx.fillStyle = "#ffffff";
-        pixelText(tx, message, W / 2, top + (note ? 12 : 13), 0.8);
+        pixelText(tx, tr(message), W / 2, top + (note ? 12 : 13), 0.8);
         if (note) {
           tx.fillStyle = "#d9c8ff";
-          pixelText(tx, note, W / 2, top + 22, 0.8);
+          pixelText(tx, tr(note), W / 2, top + 22, 0.8);
         }
       }
     };
@@ -520,16 +528,16 @@ const Game = (() => {
   function build() {
     const h = (tag, cls, text) => { const el = document.createElement(tag); if (cls) el.className = cls; if (text) el.textContent = text; return el; };
     box = h("section", "game corner-br");
-    box.setAttribute("aria-label", "A game to play while you wait");
+    box.setAttribute("aria-label", tr("A game to play while you wait"));
     const tools = h("div", "game-tools");
     const title = h("span", "game-title", "LlamaGame");
-    const full = h("button", "link", "Full screen");
-    const pop = h("button", "link", "Pop out");
-    const close = h("button", "link", "Close");
+    const full = h("button", "link", tr("Full screen"));
+    const pop = h("button", "link", tr("Pop out"));
+    const close = h("button", "link", tr("Close"));
     for (const b of [full, pop, close]) b.type = "button";
     full.addEventListener("click", fullScreen);
     document.addEventListener("fullscreenchange", () => {
-      full.textContent = document.fullscreenElement === box ? "Exit full screen" : "Full screen";
+      full.textContent = tr(document.fullscreenElement === box ? "Exit full screen" : "Full screen");
       canvas.focus();
     });
     pop.addEventListener("click", popOut);
@@ -541,18 +549,18 @@ const Game = (() => {
     const stage = h("div", "game-stage");
     bar = h("progress", "game-bar");
     bar.max = 1;
-    label = h("p", "game-label", "Converting...");
+    label = h("p", "game-label", tr("Converting..."));
     scoreText = h("p", "game-score", "");
     canvas = h("canvas", "game-canvas");
     canvas.width = W;
     canvas.height = H;
     canvas.tabIndex = 0;
-    canvas.setAttribute("aria-label", "Game: press Space to jump, Down arrow to duck, P to pause");
+    canvas.setAttribute("aria-label", tr("Game: press Space to jump, Down arrow to duck, P to pause"));
     canvas.addEventListener("pointerdown", (ev) => { ev.preventDefault(); canvas.focus(); press(); });
-    hint = h("p", "game-hint", "Space or tap: jump. Down arrow: duck. P: pause. Each signpost: +3 MD. Every fourth try: +1 MD.");
+    hint = h("p", "game-hint", tr("Space or tap: jump. Down arrow: duck. P: pause. Each signpost: +3 MD. Every fourth try: +1 MD."));
     banner = h("div", "game-banner");
     banner.hidden = true;
-    bannerText = h("p", "", "Your file is ready");
+    bannerText = h("p", "", tr("Your file is ready"));
     banner.append(bannerText);
     game = course(W, H, GROUND, GAME_RULES);
     words = textLayer(canvas, () => { if (!playing()) draw(); });
@@ -672,8 +680,8 @@ const Game = (() => {
 
   function draw() {
     game.draw(ctx, words.begin());
-    scoreText.textContent = `Score ${game.score()}  ·  ${game.metres()} m  ·  files ${game.files()}  ·  ` +
-      `+3 MD at ${game.coming()} m  ·  best ${Math.max(bestEver, game.score())}`;
+    scoreText.textContent = tr("Score {score}  ·  {metres} m  ·  files {files}  ·  +3 MD at {next} m  ·  best {best}",
+      { score: game.score(), metres: game.metres(), files: game.files(), next: game.coming(), best: Math.max(bestEver, game.score()) });
   }
 
   function loop() {
@@ -724,7 +732,7 @@ const Game = (() => {
     c.width = RW;
     c.height = RH;
     c.tabIndex = 0;
-    c.setAttribute("aria-label", `${say()}. A game while you wait: Left and Right arrows walk, Space jumps.`);
+    c.setAttribute("aria-label", `${say()}. ` + tr("A game while you wait: Left and Right arrows walk, Space jumps."));
     const x = c.getContext("2d");
     x.imageSmoothingEnabled = false;
     const words = textLayer(c);
@@ -775,19 +783,20 @@ const Game = (() => {
     window.addEventListener("keyup", onKeyUp);
     document.addEventListener("visibilitychange", onHide);
 
-    const s = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
+    const s = (n) => tr(n === 1 ? "{n} file" : "{n} files", { n });
     const tell = () => {
       const run = wait.course;
       const text = run
-        ? `LlamaRun: ${run.metres()} m · +6 MD at ${run.coming()} m · ${triesTo(3 - runStreak, "3 MD")} · ` +
-          `this wait: ${s(wait.caught, "file")} · longest run: ${Math.max(runBest, run.metres())} m`
-        : `LlamaCatch: ${wait.caught} caught · ${wait.missed} missed · ` +
-          (wait.bonus ? `${wait.bonus.toUpperCase()} files count 2 · ` : "") +
-          `LlamaRun in ${Math.ceil(RUN_AFTER - wait.waited)} s`;
+        ? tr("LlamaRun: {metres} m · +6 MD at {next} m · {tries} · this wait: {files} · longest run: {best} m",
+          { metres: run.metres(), next: run.coming(), tries: triesTo(3 - runStreak, "3 MD"), files: s(wait.caught),
+            best: Math.max(runBest, run.metres()) })
+        : tr("LlamaCatch: {caught} caught · {missed} missed · ", { caught: wait.caught, missed: wait.missed }) +
+          (wait.bonus ? tr("{kind} files count 2 · ", { kind: wait.bonus.toUpperCase() }) : "") +
+          tr("LlamaRun in {seconds} s", { seconds: Math.ceil(RUN_AFTER - wait.waited) });
       if (text !== said) line.textContent = said = text;
-      const help = run
+      const help = tr(run
         ? "Space or tap: start, then jump. Down arrow: duck. Each signpost: +6 MD. Three tries in a row without one: +3 MD."
-        : "Catch the falling files: Left and Right arrows walk, Space or tap jumps. A file you miss falls away.";
+        : "Catch the falling files: Left and Right arrows walk, Space or tap jumps. A file you miss falls away.");
       if (help !== hinted) hint.textContent = hinted = help;
     };
 
@@ -911,13 +920,13 @@ const Game = (() => {
       pixelText(t, say().replace(/[.…]+$/, "") + ".".repeat(dots), RW / 2 + 12, 10, 0.9);
       if (run && run.state === "running") {
         pixelText(t, `${run.metres()} m`, 3, 20, 0.7, "left");
-        pixelText(t, `+6 MD at ${run.coming()} m`, RW - 3, 20, 0.7, "right");
+        pixelText(t, tr("+6 MD at {next} m", { next: run.coming() }), RW - 3, 20, 0.7, "right");
       }
       if (gameOpen()) {
         x.fillStyle = "rgba(20, 30, 45, 0.85)";
         x.fillRect(0, 17, RW, 20);
         t.fillStyle = "#ffffff";
-        pixelText(t, "Paused while LlamaGame is open", RW / 2, 30, 0.7);
+        pixelText(t, tr("Paused while LlamaGame is open"), RW / 2, 30, 0.7);
       }
       tell();
       requestAnimationFrame(tick);
@@ -952,7 +961,7 @@ const Game = (() => {
       const go = document.createElement("button");
       go.type = "button";
       go.className = "primary";
-      go.textContent = "Open it";
+      go.textContent = tr("Open it");
       go.addEventListener("click", () => { closeGame(); onOpen(); });
       banner.append(go);
     }

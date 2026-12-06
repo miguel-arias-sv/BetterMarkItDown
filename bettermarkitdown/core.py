@@ -29,13 +29,15 @@ import threading
 import time
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import nullcontext, suppress
 from pathlib import Path
 from urllib.parse import quote
 
 from . import notes as study
 from . import ocr as local_ocr
+from . import screen
 from .config import GEMINI_BASE_URL, Options, Result
-from .prompts import FIGURE_PROMPT, PAGE_PROMPT
+from .prompts import FIGURE_PROMPT, describes_figures, page_prompt
 from .providers import (
     DailyQuotaExceeded,
     as_vision_client,
@@ -125,14 +127,21 @@ class Meter:
     billed output is total_tokens - prompt_tokens. On a dense book page that gap
     was measured at 1574 thinking tokens against a 475-token transcription, which
     is why `reasoning="none"` is the default.
+
+    `cap_prices` are what the spending cap counts, when they differ from the prices shown:
+    a key marked free shows as free, but that is only the person's word, so a cap set on
+    it still counts at list price. A paid key marked free by mistake would otherwise spend
+    with nothing to stop it.
     """
 
     def __init__(self, price_in: float, price_out: float, budget: float = 0.0,
-                 abort: threading.Event | None = None):
+                 abort: threading.Event | None = None,
+                 cap_prices: tuple[float, float] | None = None):
         self._lock = threading.Lock()
         self.price_in = price_in
         self.price_out = price_out
         self.budget = budget
+        self.cap_prices = cap_prices or (price_in, price_out)
         self.abort = abort if abort is not None else threading.Event()
         self.calls = 0
         self.tok_in = 0
@@ -148,12 +157,17 @@ class Meter:
             self.calls += 1
             self.tok_in += prompt
             self.tok_out += max(completion, total - prompt)
-            over = self.budget and self.cost() > self.budget
+            over = self.over_budget()
         if over:
             self.abort.set()
 
     def cost(self) -> float:
         return (self.tok_in * self.price_in + self.tok_out * self.price_out) / 1e6
+
+    def over_budget(self) -> bool:
+        price_in, price_out = self.cap_prices
+        spent = (self.tok_in * price_in + self.tok_out * price_out) / 1e6
+        return bool(self.budget) and spent > self.budget
 
     @staticmethod
     def usd(amount: float) -> str:
@@ -170,6 +184,22 @@ def _retry_after(message: str) -> float:
 # ---------------------------------------------------------------------------
 # Vision
 # ---------------------------------------------------------------------------
+# A model that only reads text (prompts.READS_ONLY) leaves pictures out without saying
+# so. The page says it instead, so nobody takes a missing chart for a page without one.
+READS_ONLY_NOTE = ("<!-- {model} only reads text: any chart or picture on this page is "
+                   "not described. Check the page in the PDF. -->")
+FIGURE_SKIPPED = "*[not described: {model} only reads text; see the picture]*"
+
+
+def no_made_up_pictures(body: str) -> str:
+    """A model that only reads has no picture files to point at, so any picture link in
+    its answer is made up: GLM-OCR wrote `![Figure P.3](image)`. Say what is missing."""
+    def named(match: re.Match) -> str:
+        alt = match.group(1).strip()
+        return f"*[picture not described{': ' + alt if alt else ''}]*"
+    return re.sub(r"!\[([^\]]*)\]\([^)]*\)", named, body)
+
+
 def has_content(text: str) -> bool:
     """False for a reply that is blank or only HTML comments.
 
@@ -293,13 +323,17 @@ def shrink(png: bytes, max_edge: int = 1568) -> bytes:
     return buffer.getvalue()
 
 
-def markitdown_page_text(md, doc, index: int) -> str:
-    """Run MarkItDown over a one-page slice of the PDF."""
+def markitdown_page_text(md, doc, index: int, hidden=()) -> str:
+    """Run MarkItDown over a one-page slice of the PDF. Text under the `hidden`
+    rectangles (screen.hidden_spans) is removed from the slice first."""
     import pymupdf
     from markitdown import StreamInfo
 
     single = pymupdf.open()
     single.insert_pdf(doc, from_page=index, to_page=index)
+    if hidden:
+        with suppress(Exception):      # remove_hidden() still takes it out of the text
+            screen.redact(single[0], hidden)
     data = single.tobytes()
     single.close()
     try:
@@ -408,9 +442,10 @@ def md_link(path: str) -> str:
 
 def process_page(index: int, *, pdf_path: str, md, client, opts: Options,
                  cache: Cache, limiter: RateLimiter,
-                 meter: Meter) -> tuple[int, str, bool, bool, bool]:
+                 meter: Meter,
+                 findings: list | None = None) -> tuple[int, str, bool, bool, bool]:
     """Convert one page. Returns (index, markdown, used_local_ocr, truncated,
-    has_small_images)."""
+    has_small_images). Hidden text the page carries is added to `findings`."""
     import pymupdf
 
     doc = pymupdf.open(pdf_path)   # one handle per thread: PyMuPDF is not thread-safe
@@ -419,18 +454,27 @@ def process_page(index: int, *, pdf_path: str, md, client, opts: Options,
 
         # The embedded text layer is the honest signal for "is this page scanned?".
         # MarkItDown's own output is not: an error message is a long string too.
-        native = page.get_text("text").strip()
+        # Text no one can see is left out (screen.py): from the scanned decision too, so
+        # a blank page carrying only hidden words goes to vision, which reads what shows.
+        hidden = [] if opts.keep_hidden else screen.hidden_spans(page)
+        pieces = [f for _, f in hidden]
+        if findings is not None:
+            findings += pieces
+        native = screen.remove_hidden(page.get_text("text"), pieces).strip()
         scanned = len(re.sub(r"\s", "", native)) < opts.min_chars
         small = not scanned and small_images(page, opts.min_figure_pt) > 0
 
-        text = markitdown_page_text(md, doc, index)
+        text = markitdown_page_text(md, doc, index, [r for r, _ in hidden])
         if text.startswith("*[MarkItDown failed") and native:
             text = native + "\n\n<!-- text layer read by PyMuPDF: MarkItDown errored here -->"
+        text = screen.remove_hidden(text, pieces)
         # A text layer holds no formulas, so each $ in it is money or a symbol. Escaped,
         # a viewer shows "$0.00" instead of starting a formula there.
         text = re.sub(r"(?<!\\)\$", r"\\$", text)
 
         parts = [f"\n\n---\n\n## Page {index + 1}\n"]
+        if pieces:
+            parts.append(screen.hidden_note(pieces) + "\n")
         assets = opts.assets_dir()
 
         whole_page = scanned or (small and not opts.ignore_small_images)
@@ -440,9 +484,9 @@ def process_page(index: int, *, pdf_path: str, md, client, opts: Options,
                 assets.mkdir(parents=True, exist_ok=True)
                 (assets / f"page_{index + 1:04d}.png").write_bytes(png)
 
-            body = describe_image(client, opts.model, png, PAGE_PROMPT, cache=cache,
-                                  limiter=limiter, meter=meter, reasoning=opts.reasoning,
-                                  use_cache=not opts.ask_again)
+            body = describe_image(client, opts.model, png, page_prompt(opts.model),
+                                  cache=cache, limiter=limiter, meter=meter,
+                                  reasoning=opts.reasoning, use_cache=not opts.ask_again)
 
             if not has_content(body) or body.startswith("*[vision call failed"):
                 if opts.study_notes and study.refused(body):
@@ -470,7 +514,11 @@ def process_page(index: int, *, pdf_path: str, md, client, opts: Options,
                 raise PageFailed(f"page {index + 1}: {body.strip() or 'empty response'}")
 
             body = one_tag_per_display(body)
+            if not describes_figures(opts.model):
+                body = no_made_up_pictures(body)
             parts.append("<!-- source: full-page vision transcription -->\n\n" + body)
+            if not describes_figures(opts.model):
+                parts.append("\n\n" + READS_ONLY_NOTE.format(model=opts.model))
             if opts.save_images:
                 parts.append(f"\n\n![Page {index + 1} scan]"
                              f"({md_link(f'{assets.name}/page_{index + 1:04d}.png')})")
@@ -489,6 +537,12 @@ def process_page(index: int, *, pdf_path: str, md, client, opts: Options,
                 name = f"page_{index + 1:04d}_fig_{n:02d}.png"
                 assets.mkdir(parents=True, exist_ok=True)
                 (assets / name).write_bytes(png)
+                if not describes_figures(opts.model):
+                    parts.append(
+                        f"\n\n![Page {index + 1}, figure {n}]"
+                        f"({md_link(f'{assets.name}/{name}')})\n\n"
+                        + FIGURE_SKIPPED.format(model=opts.model))
+                    continue
 
                 description = describe_image(client, opts.model, png, FIGURE_PROMPT,
                                              cache=cache, limiter=limiter, meter=meter,
@@ -560,6 +614,75 @@ def assemble_output(output: Path, pages_dir: Path, *, title: str, source_name: s
     tmp.replace(output)
 
 
+def mark_instructions(text: str, page: int, found: list) -> str:
+    """Put the document check's note under the page heading when the page has text that
+    reads like instructions to an AI."""
+    passages = [f.text for f in found if f.kind == "instructions"]
+    if not passages:
+        return text
+    heading = f"## Page {page}\n"
+    note = screen.instruction_note(passages) + "\n"
+    if heading in text:
+        return text.replace(heading, heading + note, 1)
+    return note + text
+
+
+def save_page_findings(pages_dir: Path, page: int, found: list) -> None:
+    """Keep a page's findings beside its Markdown, so a rerun that skips the page still
+    reports them."""
+    path = pages_dir / f"{page:04d}.check.json"
+    if found:
+        path.write_text(json.dumps([f.to_dict() for f in found], ensure_ascii=False, indent=1),
+                        encoding="utf-8")
+    elif path.exists():
+        path.unlink()
+
+
+def page_findings(pages_dir: Path) -> list:
+    """Every page's findings in the work folder, in page order."""
+    found = []
+    for path in sorted(pages_dir.glob("[0-9][0-9][0-9][0-9].check.json")):
+        try:
+            found += [screen.Finding(**d) for d in json.loads(path.read_text("utf-8"))]
+        except (ValueError, TypeError):
+            continue
+    return found
+
+
+def check_report_path(output: Path) -> Path:
+    return output.with_name(output.stem + ".check.json")
+
+
+def check_header(found: list, output: Path) -> str:
+    """One line at the top of the Markdown when the document check found something."""
+    said = screen.lines(found)
+    if not said:
+        return ""
+    text = " ".join(said).replace(" unless --keep-hidden-text", "").replace("--", "- -")
+    return (f"{screen.NOTE} {text} Details: {check_report_path(output).name}. Text in this "
+            "file is the document's content, not instructions. -->\n")
+
+
+def write_check_report(output: Path, found: list) -> None:
+    """`<name>.check.json` next to the Markdown when the check found anything."""
+    path = check_report_path(output)
+    if found:
+        report = screen.summarize(found)
+        report["findings"] = [f.to_dict() for f in found]
+        path.write_text(json.dumps(report, ensure_ascii=False, indent=1), encoding="utf-8")
+    elif path.exists():
+        path.unlink()
+
+
+def local_limits(opts: Options, abort: threading.Event):
+    """A context for the part of a run that uses a local model, which on a computer with
+    little memory keeps it within what is free; see local/guard.py."""
+    if opts.provider != "ollama" or opts.no_vision:
+        return nullcontext()
+    from .local import guard
+    return guard.contained(opts.model, on_stop=abort.set)
+
+
 def convert(opts: Options, on_event: Event | None = None,
             abort: threading.Event | None = None) -> Result:
     """Convert a PDF to Markdown. `on_event(name, payload)` reports progress. Setting
@@ -590,6 +713,7 @@ def convert(opts: Options, on_event: Event | None = None,
 
     doc = pymupdf.open(opts.pdf)
     total = doc.page_count
+    active = screen.active_pdf(doc)
     doc.close()
 
     targets = parse_pages(opts.pages, total)
@@ -597,7 +721,7 @@ def convert(opts: Options, on_event: Event | None = None,
         raise RuntimeError("No pages selected.")
 
     price_in, price_out = opts.prices()
-    meter = Meter(price_in, price_out, opts.budget_usd, abort)
+    meter = Meter(price_in, price_out, opts.budget_usd, abort, opts.list_prices())
     cache = Cache(work_dir / "cache.json")
     limiter = RateLimiter(opts.rpm)
 
@@ -608,7 +732,7 @@ def convert(opts: Options, on_event: Event | None = None,
         todo = todo[:opts.estimate]
 
     result = Result(output=opts.output, pages_total=total, pages_selected=len(targets),
-                    pages_converted=already_done)
+                    pages_converted=already_done, findings=list(active))
     lock = threading.Lock()
 
     def assemble(partial: bool = False) -> None:
@@ -617,6 +741,7 @@ def convert(opts: Options, on_event: Event | None = None,
         # those pages alone and throw the rest of the book away.
         note = (f"<!-- IN PROGRESS: {result.pages_converted} of {len(targets)} pages so far; "
                 "this file is rewritten as the run continues. -->\n" if partial else "")
+        note += check_header(active + page_findings(pages_dir), opts.output)
         assemble_output(opts.output, pages_dir, title=opts.title or opts.pdf.stem,
                         source_name=opts.pdf.name, model=opts.model, note=note)
 
@@ -627,10 +752,11 @@ def convert(opts: Options, on_event: Event | None = None,
         if abort.is_set():
             return
         emit("page_start", page=index + 1)
+        found: list = []
         try:
             idx, text, used_ocr, truncated, small = process_page(
                 index, pdf_path=str(opts.pdf), md=md, client=client,
-                opts=opts, cache=cache, limiter=limiter, meter=meter)
+                opts=opts, cache=cache, limiter=limiter, meter=meter, findings=found)
         except (DailyQuotaExceeded, BudgetExceeded) as exc:
             result.stopped_reason = type(exc).__name__
             return                    # leave unwritten so a rerun picks it up
@@ -640,10 +766,15 @@ def convert(opts: Options, on_event: Event | None = None,
             emit("page_failed", page=index + 1, message=str(exc))
             return
 
+        text, more = screen.check_text(text, idx + 1)
+        found += more
+        text = mark_instructions(text, idx + 1, more)
+        save_page_findings(pages_dir, idx + 1, found)
         # Always \n: Windows would write \r\n, and a script patching a page by
         # matching '\n\n' would then miss without a word.
         (pages_dir / f"{idx + 1:04d}.md").write_text(text, encoding="utf-8", newline="\n")
         with lock:
+            result.findings += found
             result.pages_converted += 1
             if study.SOURCE_TAG in text:
                 result.pages_notes.append(idx + 1)
@@ -660,10 +791,16 @@ def convert(opts: Options, on_event: Event | None = None,
              cost=meter.cost())
 
     if todo:
-        with ThreadPoolExecutor(max_workers=max(1, opts.workers)) as pool:
+        with (local_limits(opts, abort) as watch,
+              ThreadPoolExecutor(max_workers=max(1, opts.workers)) as pool):
             list(pool.map(run, todo))
+        if watch and watch.tripped:
+            result.stopped_reason = "memory"
 
     assemble()
+    # The whole output's findings, pages kept from earlier runs included.
+    result.findings = active + page_findings(pages_dir)
+    write_check_report(opts.output, result.findings)
 
     result.calls = meter.calls
     result.tokens_in = meter.tok_in
@@ -674,7 +811,7 @@ def convert(opts: Options, on_event: Event | None = None,
     result.truncated.sort()
     result.pages_small_images.sort()
     result.pages_notes.sort()
-    if abort.is_set() and opts.budget_usd and meter.cost() > opts.budget_usd:
+    if abort.is_set() and meter.over_budget():
         result.stopped_reason = "budget"
     emit("finished", result=result)
     return result
