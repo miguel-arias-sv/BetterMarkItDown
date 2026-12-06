@@ -205,7 +205,10 @@ offers your other keys. The tier is your word, since the tool cannot see a key's
 you mark free shows as free, and a key you have not marked is shown at list price.
 
 With two or more saved keys, the app shows a **Key** picker next to Convert. It changes the
-key in use, the same as in Settings, and the estimate follows it.
+key in use, the same as in Settings, and the estimate follows it. A key in an environment
+variable (such as `GEMINI_API_KEY`) or a `.env` file still wins over every saved key, so while
+one is set the picker is hidden and switching does nothing: remove the variable to use your
+saved keys.
 
 A key marked free reads one page at a time, about one request every 12 seconds, to stay under
 limits Google does not publish; `--rpm` and `--workers` change that. A spending cap still
