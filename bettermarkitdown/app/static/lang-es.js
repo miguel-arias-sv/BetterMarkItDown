@@ -6,13 +6,13 @@
 DICTIONARIES.es = {
   // --- header, themes, general ---------------------------------------------------------------
   "Your files": "Tus archivos",
-  "LlamaGame": "LlamaGame",
+  "LlamaGame": "JuegoLlama",
   "Settings": "Configuración",
   "Quit": "Salir",
   "Auto": "Auto",
   "Light": "Claro",
   "Dark": "Oscuro",
-  "Colours follow your system": "Los colores siguen a tu sistema",
+  "Colours follow your system": "Colores según la configuración de tu sistema",
   "Light colours": "Colores claros",
   "Dark colours": "Colores oscuros",
   "{now}. Click for: {next}.": "{now}. Haz clic para: {next}.",
@@ -35,8 +35,8 @@ DICTIONARIES.es = {
   // --- setup -----------------------------------------------------------------------------------
   "Welcome to BetterMarkItDown": "Te damos la bienvenida a BetterMarkItDown",
   "Turns PDFs, Word and PowerPoint files into Markdown, including what is in their pictures.":
-    "Convierte archivos PDF, Word y PowerPoint a Markdown, incluido lo que hay en sus imágenes.",
-  "Why did a browser open?": "¿Por qué se abrió un navegador?",
+    "Convierte archivos PDF, Word y PowerPoint a Markdown, incluyendo imágenes.",
+  "Why did a browser open?": "¿Por qué se abrió el navegador?",
   "This page is how BetterMarkItDown shows its controls. It runs only on this computer: it is not a website, and nothing on it is sent anywhere.":
     "Esta página es la forma en que BetterMarkItDown muestra sus controles. Funciona solo en esta computadora: no es un sitio web, y nada de lo que hay en ella se envía a ninguna parte.",
   "Internet:": "Internet:",
@@ -45,7 +45,7 @@ DICTIONARIES.es = {
   "Run setup again": "Configurar de nuevo",
   "Start setup": "Empezar la configuración",
   "Go to settings": "Ir a la configuración",
-  "Who will use BetterMarkItDown?": "¿Quién usará BetterMarkItDown?",
+  "Who will use BetterMarkItDown?": "¿Cómo se usará BetterMarkItDown?",
   "This decides what the last step sets up. You can change it later.":
     "Esto decide qué prepara el último paso. Puedes cambiarlo después.",
   "Me, in this browser": "Yo, en este navegador",
@@ -132,7 +132,7 @@ DICTIONARIES.es = {
   "{name} (built-in, borrows main memory)": "{name} (integrada, usa la memoria principal)",
   "{name} ({gb} GB of its own)": "{name} ({gb} GB propios)",
   "none found": "no se encontró ninguna",
-  "unknown": "desconocido",
+  "unknown": "Desconocido",
   "running ({version})": "en ejecución ({version})",
   "installed, not running": "instalado, no en ejecución",
   "not installed yet": "aún no instalado",
@@ -228,7 +228,7 @@ DICTIONARIES.es = {
   "How much help the setup gives": "Cuánta ayuda da la configuración",
   "While you wait": "Mientras esperas",
   "The llama in every wait, and LlamaGame offered during conversions longer than 2 minutes":
-    "La llama en cada espera, y LlamaGame ofrecido en conversiones de más de 2 minutos",
+    "La llama en cada espera, y JuegoLlama ofrecido en conversiones de más de 2 minutos",
   "Update the skill": "Actualizar la habilidad",
   "Install the skill": "Instalar la habilidad",
   "found, skill installed": "encontrado, habilidad instalada",
@@ -237,8 +237,8 @@ DICTIONARIES.es = {
   "not found": "no encontrado",
   "{agent}: {done}. Restart it to pick it up.": "{agent}: {done}. Reinícialo para que la tome.",
   "{result} in {folder}": "{result} en {folder}",
-  "installed": "instalada",
-  "updated": "actualizada",
+  "installed": "Instalada",
+  "updated": "Actualizada",
   "another skill has this name": "otra habilidad tiene este nombre",
   "Also give agents tools directly (MCP, optional)": "Dar también herramientas directas a los agentes (MCP, opcional)",
   "Agents that speak the Model Context Protocol can call BetterMarkItDown as tools instead of commands. Register it once, with the command shown for your agent:":
@@ -272,8 +272,8 @@ DICTIONARIES.es = {
   "{done} of {total}": "{done} de {total}",
   "reading page {pages}": "leyendo la página {pages}",
   "about {time} left": "faltan alrededor de {time}",
-  "timing the first page": "midiendo la primera página",
-  "timing the first picture": "midiendo la primera imagen",
+  "timing the first page": "revisando la primera página",
+  "timing the first picture": "revisando la primera imagen",
   "{cost} so far": "{cost} hasta ahora",
   "Getting ready...": "Preparando...",
   "The conversion stopped. Finished pages are kept.": "La conversión se detuvo. Las páginas terminadas se conservan.",
@@ -412,7 +412,7 @@ DICTIONARIES.es = {
   "{what} to check: the free check against the PDF's own text found differences.":
     "{what} por revisar: la comparación gratuita con el texto del propio PDF encontró diferencias.",
   "Stop": "Detener",
-  "Play LlamaGame while you wait": "Jugar LlamaGame mientras esperas",
+  "Play LlamaGame while you wait": "Jugar JuegoLlama mientras esperas",
   "Converting": "Convirtiendo",
   "You can leave this page, or close it: the conversion goes on, and finished pages are kept even if it stops.":
     "Puedes salir de esta página, o cerrarla: la conversión sigue, y las páginas terminadas se conservan aunque se detenga.",
@@ -517,7 +517,7 @@ DICTIONARIES.es = {
   "Collected so far: {total} file from {types} of {all} types": "Juntado hasta ahora: {total} archivo, de {types} de los {all} tipos",
   "Collected so far: {total} files from {types} of {all} types": "Juntado hasta ahora: {total} archivos, de {types} de los {all} tipos",
   "Markdown files: LlamaRun gives 6 at each signpost and 3 for three tries in a row without one; LlamaGame gives 3 at each signpost and 1 for every fourth try":
-    "Archivos Markdown: LlamaRun da 6 en cada letrero y 3 por tres intentos seguidos sin ninguno; LlamaGame da 3 en cada letrero y 1 cada cuatro intentos",
+    "Archivos Markdown: LlamaRun da 6 en cada letrero y 3 por tres intentos seguidos sin ninguno; JuegoLlama da 3 en cada letrero y 1 cada cuatro intentos",
   "{n} more try to win {prize}": "{n} intento más para ganar {prize}",
   "{n} more tries to win {prize}": "{n} intentos más para ganar {prize}",
   "Press Space to start": "Presiona Espacio para empezar",
@@ -550,7 +550,7 @@ DICTIONARIES.es = {
   "Catch the falling files: Left and Right arrows walk, Space or tap jumps. A file you miss falls away.":
     "Atrapa los archivos que caen: las flechas izquierda y derecha caminan, Espacio o un toque salta. Un archivo que no atrapes se pierde.",
   "+6 MD at {next} m": "+6 MD a los {next} m",
-  "Paused while LlamaGame is open": "En pausa mientras LlamaGame está abierto",
+  "Paused while LlamaGame is open": "En pausa mientras JuegoLlama está abierto",
   "Open it": "Abrirlo",
 };
 

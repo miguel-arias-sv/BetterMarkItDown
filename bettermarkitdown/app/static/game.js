@@ -530,7 +530,7 @@ const Game = (() => {
     box = h("section", "game corner-br");
     box.setAttribute("aria-label", tr("A game to play while you wait"));
     const tools = h("div", "game-tools");
-    const title = h("span", "game-title", "LlamaGame");
+    const title = h("span", "game-title", tr("LlamaGame"));
     const full = h("button", "link", tr("Full screen"));
     const pop = h("button", "link", tr("Pop out"));
     const close = h("button", "link", tr("Close"));
