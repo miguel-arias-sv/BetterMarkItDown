@@ -24,6 +24,7 @@ from collections import Counter
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from . import screen
 from .core import TRUNCATED_TAG
 from .notes import SOURCE_TAG as _NOTES_SOURCE
 
@@ -417,6 +418,8 @@ def verify(pdf: Path, work_dir: Path, pages: list[int] | None = None,
                 continue
             page = doc[idx]
             text = page.get_text("text", flags=pymupdf.TEXT_DEHYPHENATE)
+            # Hidden text is left out of the Markdown on purpose (screen.py): not "missing".
+            text = screen.remove_hidden(text, [f for _, f in screen.hidden_spans(page)])
             results.append(check_page(text, path.read_text(encoding="utf-8"), idx + 1,
                                       image_on_page=_has_figure_image(page), **thresholds))
     finally:

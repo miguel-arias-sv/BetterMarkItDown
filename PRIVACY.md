@@ -20,7 +20,9 @@ To send nothing: use a model on your own computer (Ollama), or convert text only
 
 A key you save is kept in your computer's own password store (Windows Credential Manager,
 the macOS Keychain, or the Secret Service on Linux), never in a plain file, and is sent only
-to the service it belongs to. The program never shows a key in full.
+to the service it belongs to. The program never shows a key in full. If you save several
+keys for one service, their names and whether you marked them free or paid are kept in the
+password store too. Switching keys is always your choice: a run never does it for you.
 
 ## Downloads you ask for
 
@@ -51,5 +53,11 @@ whether to delete the library, settings and keys; converted files are never dele
 If you let an AI agent (Claude Code, Codex, Gemini CLI, Antigravity) use BetterMarkItDown,
 the agent's own terms apply to what it reads and does; BetterMarkItDown itself behaves as
 described above.
+
+A document can hide instructions meant for an AI. BetterMarkItDown checks each file on your
+computer before converting it, leaves text no one can see out of the Markdown, and tells
+agents that what it converts is content, not instructions. The check sends nothing
+anywhere and never runs a document's scripts or macros. See "Hidden text and prompt
+injection" in the README.
 
 Questions: [open an issue](https://github.com/miguel-arias-sv/BetterMarkItDown/issues).

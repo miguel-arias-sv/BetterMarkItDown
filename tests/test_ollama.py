@@ -13,6 +13,7 @@ class FakeOllama:
 
     def __init__(self, models=()):
         self.models = list(models)
+        self.contexts: dict[str, int] = {}
         self.calls: list[tuple[str, str, dict | None]] = []
 
     def request(self, method, path, body=None, timeout=10.0):
@@ -22,8 +23,13 @@ class FakeOllama:
         if path == "/api/tags":
             return {"models": [{"name": m} for m in self.models]}
         if path == "/api/create":
-            self.models.append(body["model"] + ":latest")
+            if body["model"] + ":latest" not in self.models:
+                self.models.append(body["model"] + ":latest")
+            self.contexts[body["model"]] = body["parameters"]["num_ctx"]
             return {"status": "success"}
+        if path == "/api/show":
+            size = self.contexts.get(body["model"])
+            return {"parameters": f"temperature 0.1\nnum_ctx {size}" if size else ""}
         if path == "/api/ps":
             return {"models": [{"name": "bmid-qwen3-vl-4b-instruct:latest",
                                 "size": 6_000_000_000, "size_vram": 1_500_000_000}]}
@@ -79,6 +85,49 @@ def test_the_default_context_is_replaced_by_a_copy_with_room_for_a_page(server):
     assert not any(path == "/api/create" for _, path, _ in server.calls)
 
 
+def small_computer(monkeypatch, card_gb=0.0):
+    monkeypatch.setattr(ollama.system, "small_memory", lambda: True)
+    monkeypatch.setattr(ollama.system, "card_gb", lambda: card_gb)
+
+
+def test_a_small_computer_gets_a_smaller_context(server, monkeypatch):
+    small_computer(monkeypatch)
+    server.models = ["qwen3-vl:2b-instruct"]
+    ollama.with_context("qwen3-vl:2b-instruct")
+    assert server.contexts == {"bmid-qwen3-vl-2b-instruct": ollama.SMALL_CONTEXT}
+
+
+def test_a_graphics_card_keeps_the_full_context_on_a_small_computer(monkeypatch):
+    small_computer(monkeypatch, card_gb=4.0)
+    assert ollama.context_size() == ollama.LOCAL_CONTEXT
+
+
+def test_a_copy_made_with_another_context_is_remade(server, monkeypatch):
+    small_computer(monkeypatch)
+    server.models = ["qwen3-vl:2b-instruct", "bmid-qwen3-vl-2b-instruct:latest"]
+    server.contexts = {"bmid-qwen3-vl-2b-instruct": ollama.LOCAL_CONTEXT}
+    assert ollama.with_context("qwen3-vl:2b-instruct") == "bmid-qwen3-vl-2b-instruct"
+    assert server.contexts["bmid-qwen3-vl-2b-instruct"] == ollama.SMALL_CONTEXT
+    assert [body["from"] for _, path, body in server.calls if path == "/api/create"] == [
+        "qwen3-vl:2b-instruct"]
+
+
+def test_a_copy_named_directly_is_resized_too(server, monkeypatch):
+    small_computer(monkeypatch)
+    server.models = ["bmid-qwen3-vl-2b-instruct:latest"]
+    server.contexts = {"bmid-qwen3-vl-2b-instruct": ollama.LOCAL_CONTEXT}
+    assert ollama.with_context("bmid-qwen3-vl-2b-instruct") == "bmid-qwen3-vl-2b-instruct"
+    assert server.contexts["bmid-qwen3-vl-2b-instruct"] == ollama.SMALL_CONTEXT
+
+
+def test_unload_only_asks_for_a_model_that_is_loaded(server):
+    ollama.unload("bmid-qwen3-vl-2b-instruct")            # the fake has only 4B loaded
+    assert not any(path == "/api/generate" for _, path, _ in server.calls)
+    ollama.unload("bmid-qwen3-vl-4b-instruct")
+    assert ("POST", "/api/generate",
+            {"model": "bmid-qwen3-vl-4b-instruct", "keep_alive": 0}) in server.calls
+
+
 def test_with_context_leaves_unknown_or_missing_models_alone(server, monkeypatch):
     assert ollama.with_context("not-downloaded:1b") == "not-downloaded:1b"
     assert ollama.with_context("bmid-anything") == "bmid-anything"
@@ -120,7 +169,7 @@ def test_address_honours_ollama_host(monkeypatch):
 
 def test_sizes_and_tiers_pick_catalog_models():
     small, medium, large = CATALOG
-    assert resolve("2b", large) is small
+    assert resolve("glm", large) is small
     assert resolve("standard", large) is medium
     assert resolve("qwen3-vl:8b-instruct", small) is large
     assert resolve(None, medium) is medium

@@ -291,15 +291,21 @@ def inspect(pdf: Path, min_chars: int = 120, min_figure_pt: float = 60.0,
             progress=None) -> dict:
     """What a PDF holds, without spending anything: which pages are scanned, which set
     their equations as pictures, how many figures, and its outline. About 3 s per 100
-    pages, so `progress(done, total)` is called as it goes."""
+    pages, so `progress(done, total)` is called as it goes. "check" is the document
+    check (screen.py): hidden text, invisible characters, instruction-like text."""
     import pymupdf
 
+    from . import screen
     from .core import figure_regions, outline_ranges, small_images
 
     scanned, equations, figures = [], [], 0
     with pymupdf.open(pdf) as doc:
+        found = screen.active_pdf(doc)
         for page in doc:
-            text = page.get_text("text")
+            hidden = [f for _, f in screen.hidden_spans(page)]
+            found += hidden
+            text = screen.remove_hidden(page.get_text("text"), hidden)
+            found += screen.check_text(text, page.number + 1)[1]
             if len(re.sub(r"\s", "", text)) < min_chars:
                 scanned.append(page.number + 1)
             elif small_images(page, min_figure_pt):
@@ -312,7 +318,18 @@ def inspect(pdf: Path, min_chars: int = 120, min_figure_pt: float = 60.0,
                    for level, title, first, last in outline_ranges(doc)]
         total = doc.page_count
     return {"pages": total, "scanned": scanned, "equations": equations, "figures": figures,
-            "outline": outline}
+            "outline": outline, "check": screen.summarize(found)}
+
+
+def inspect_office(path: Path) -> dict:
+    """What a DOCX or PPTX holds, for free: its pictures and the document check."""
+    from . import screen
+
+    try:
+        check = screen.summarize(screen.check_office(path)[0].findings)
+    except (OSError, zipfile.BadZipFile, UnicodeDecodeError):
+        check = None
+    return {"pictures": count_pictures(path), "check": check}
 
 
 def count_pictures(path: Path) -> int | None:

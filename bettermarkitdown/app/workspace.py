@@ -129,7 +129,7 @@ def _start_inspect(app, doc: library.Document):
         if doc.kind == ".pdf":
             inspection = library.inspect(doc.source(), progress=progress)
         elif doc.kind in formats.NATIVE:
-            inspection = {"pictures": library.count_pictures(doc.source())}
+            inspection = library.inspect_office(doc.source())
         else:
             inspection = {}
         # Read again: a run may have finished while this one looked, and saved its own
@@ -203,7 +203,8 @@ def convert(app, body) -> dict:
         opts = runs.options(plan, source=doc.source(), output=doc.output(),
                             work_dir=doc.work_dir(), pages=pages, title=doc.name,
                             whole_pages=whole_pages, budget_usd=budget, trial=trial,
-                            again=again, say=lambda m: setattr(job, "message", m))
+                            again=again, keep_hidden=bool(body.get("keep_hidden")),
+                            say=lambda m: setattr(job, "message", m))
         run = formats.runner_for(opts, as_pages, log=lambda line: setattr(job, "message",
                                                                             line.strip()))
         pictures = doc.kind != ".pdf" and not as_pages

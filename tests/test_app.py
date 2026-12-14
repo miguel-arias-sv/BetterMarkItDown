@@ -112,6 +112,19 @@ def test_the_chosen_colours_are_kept_and_in_the_page_from_the_start(app):
     assert b'<html data-theme="dark" lang="en">' in call(app, "GET", page, token=False, raw=True)[1]
 
 
+def test_the_chosen_language_is_kept_and_its_texts_are_served(app):
+    assert settings.load().language == ""                      # follow the browser
+    assert call(app, "POST", "/api/settings", {"language": "fr"})[0] == 400
+    assert call(app, "POST", "/api/settings", {"language": "es"})[0] == 200
+    assert settings.load().language == "es"
+    assert call(app, "POST", "/api/settings", {"language": ""})[0] == 200
+    assert settings.load().language == ""
+    page = call(app, "GET", f"/?t={app.token}", token=False, raw=True)[1]
+    assert b'src="/i18n.js"' in page and b'src="/lang-es.js"' in page
+    spanish = call(app, "GET", "/lang-es.js", token=False, raw=True)[1].decode("utf-8")
+    assert "DICTIONARIES.es" in spanish and "MESSAGES.es" in spanish
+
+
 def test_the_saved_choice_becomes_the_default_for_every_run(monkeypatch, tmp_path):
     from bettermarkitdown.config import get_model, resolve_endpoint
 

@@ -137,6 +137,37 @@ def get_api_key(explicit: str | None = None,
     return find_api_key(provider)[0]
 
 
+def key_choice(provider: str, name: str | None = None) -> tuple[str, str]:
+    """(name, tier) of the saved key a run will use; ("", "") if it is another kind of key,
+    such as one in an environment variable, which the tool knows nothing about."""
+    if name:
+        chosen = credentials.named_key(get_provider(provider).id, name)
+    elif find_api_key(provider)[1] == "password store":
+        chosen = credentials.active_key(get_provider(provider).id)
+    else:
+        chosen = None
+    return (chosen.name, chosen.tier) if chosen else ("", "")
+
+
+# Google publishes no free-tier numbers and changes them; this is a cautious guess that a
+# run should stay under them. A faster key is one the person has not marked free.
+FREE_RPM = 5
+
+
+def pace(local: bool, key_tier: str = "") -> tuple[int, int]:
+    """(pages at once, requests a minute) for a run. A local server reads one page at a
+    time and has no rate limit; a free key has a low one."""
+    if local:
+        return 1, 0
+    return (1, FREE_RPM) if key_tier == "free" else (3, 60)
+
+
+def check_tier(spec, tier: str | None) -> str | None:
+    if tier == "free" and not spec.free_tier:
+        raise ValueError(f"{spec.name} has no free tier here.")
+    return tier
+
+
 def redact(key: str | None) -> str:
     """Show only enough of a key to confirm which one is loaded."""
     if not key:
@@ -157,6 +188,8 @@ class Options:
     model: str = DEFAULT_MODEL
     reasoning: str = "none"
     api_key: str | None = None
+    key_name: str = ""                # the saved key in use, if it is one
+    key_tier: str = ""                # free | paid | "" (see credentials.py)
     base_url: str = GEMINI_BASE_URL
     provider: str | None = None       # a PROVIDERS id; None: inferred from base_url
 
@@ -187,6 +220,9 @@ class Options:
     # Ask the model again instead of reusing its cached answer ("transcribe this page
     # again" on the setup page). Pays for every page it redoes.
     ask_again: bool = False
+    # Text a person cannot see (white, tiny, off the page, covered) is left out of the
+    # Markdown, with a note where it was (screen.py). True keeps it: the person chooses.
+    keep_hidden: bool = False
 
     def resolved_work_dir(self) -> Path:
         return self.work_dir or self.output.parent / (self.output.stem + "_work")
@@ -203,6 +239,14 @@ class Options:
         return get_provider(self.provider) if self.provider else infer_provider(self.base_url)
 
     def prices(self) -> tuple[float, float]:
+        """The prices a run shows. On a key marked free that is nothing, by the person's
+        word: the tool cannot see a key's tier."""
+        if self.key_tier == "free":
+            return self.price_in or 0.0, self.price_out or 0.0
+        return self.list_prices()
+
+    def list_prices(self) -> tuple[float, float]:
+        """What the model costs on a paid key, which a spending cap always counts."""
         listed = known_price(self.model)
         if listed:
             base = listed
@@ -237,3 +281,4 @@ class Result:
     cost: float = 0.0
     stopped_reason: str = ""
     unit: str = "page"          # what the counts above count: pages, or pictures (DOCX/PPTX)
+    findings: list = field(default_factory=list)   # the document check's (screen.Finding)

@@ -11,6 +11,56 @@ fixes bugs, a **minor** (1.**2**.0) adds features without breaking anything, and
      ## [X.Y.Z] - YYYY-MM-DD
      The release workflow refuses to publish a version that has no section here. -->
 
+## [1.7.0] - not released yet
+
+The app window in Spanish, a check for hidden text and prompt injection in every document,
+several keys per AI service, and local models kept safe on computers with little memory.
+
+### What's New
+
+- **The app window in Spanish.** Choose English or Español with the switch in the header or
+  under Settings > Language; by default the page follows your browser's language. The command
+  line, the MCP server for AI agents and the notes inside the Markdown stay in English, since
+  agents read them. The README says why the tool exists, with a short summary in Spanish.
+- **A document check for hidden text and prompt injection.** A free check runs during the
+  estimate and the conversion, and its results show in the app's Document check card, the
+  command line, the top of the Markdown, `<name>.check.json` and the MCP results.
+  - Text no one can see (white, transparent, tiny, off the page or covered, in PDF, Word and
+    PowerPoint) is left out of the Markdown, with a note saying so. `--keep-hidden-text`, a
+    checkbox in the app and the MCP `keep_hidden_text` option keep it, for a file you trust.
+  - Invisible characters are removed.
+  - Text that reads like instructions to an AI, in English or Spanish, is kept and marked as
+    part of the document, never removed.
+  - Scripts, automatic actions, attached files and macros are listed.
+  - A scanned book's text layer passes: hidden means hidden on the page.
+- **Several keys per AI service**, say a free one and a paid one, in Settings or with
+  `key set|use|tier --name`; `--use-key NAME` picks one for a single run. With two or more
+  saved keys, a **Key** picker sits next to Convert. Only you switch keys: a run never does,
+  and at a daily limit it stops, keeps its pages and offers your other keys.
+  - A key you mark free reads one page at a time, about one request every 12 seconds, and
+    the estimate gives that time. Google publishes no free limits, so this is a cautious guess.
+  - A spending cap counts list price on every key, so a paid key marked free by mistake is
+    stopped too.
+  - For Google, free and paid keys must come from two projects, the free one with no billing.
+- **GLM-OCR is the basic model for your own computer**, in place of Qwen3-VL 2B. On eight
+  textbook pages, four in English and four in Spanish, it made up nothing, where 2B repeated
+  lines, invented table rows and made up a page number, and it used less memory. It reads
+  text, tables and formulas only: it skips charts and pictures, which are kept as images and
+  marked as not described. Qwen3-VL 2B still runs with `--model`.
+- **Local models kept safe on computers under 16 GB**: Macs, Windows and Linux, unless the
+  model fits on a graphics card with its own memory. A model that is too big, or too little
+  free memory, is refused; a run that runs out of memory stops mid-page and keeps its
+  finished pages; the model is unloaded when the run ends; the context is smaller (8192).
+  Qwen3-VL 4B had frozen an 8 GB Mac. Intel Macs are not covered.
+- **8 GB Macs are pointed to Gemini's free tier** instead of a local model: macOS and the open
+  apps leave too little memory for one, so the guard would refuse every run.
+
+### Not tested yet
+
+- The memory guard's stop with a real model (tested in simulation and against real Ollama
+  with no model loaded).
+- A real second key and a real daily limit (tested with pretend keys and the real Keychain).
+
 ## [1.6.0] - 2026-10-31
 
 Every wait is now a little game, and the games' text is sharp.
