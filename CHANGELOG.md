@@ -11,7 +11,7 @@ fixes bugs, a **minor** (1.**2**.0) adds features without breaking anything, and
      ## [X.Y.Z] - YYYY-MM-DD
      The release workflow refuses to publish a version that has no section here. -->
 
-## [1.7.0] - not released yet
+## [1.7.0] - 2026-12-13
 
 The app window in Spanish, a check for hidden text and prompt injection in every document,
 several keys per AI service, and local models kept safe on computers with little memory.
