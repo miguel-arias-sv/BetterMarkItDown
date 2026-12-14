@@ -113,6 +113,24 @@ async function withLlama(anchor, text, work, options) {
   try { return await work(); } finally { clearTimeout(later); if (llama) llama.remove(); }
 }
 
+// --- games: one switch in the header turns every game on or off --------------------------
+// The same setting as Settings > While you wait (offer_game). Off: no llama in any wait,
+// no LlamaGame button, and whatever game is on the page now goes away at once.
+
+function applyGames(on) {
+  const button = document.getElementById("nav-games");
+  button.textContent = t(on ? "Games: on" : "Games: off");
+  button.title = t(on ? "The llama in every wait, and LlamaGame. Click to turn all games off."
+                      : "All games are off. Click to turn them back on.");
+  button.setAttribute("aria-pressed", on ? "true" : "false");
+  button.setAttribute("aria-label", button.title);
+  document.getElementById("nav-play").hidden = !on;
+  if (!on) {
+    if (Game.isOpen()) Game.close();
+    for (const node of document.querySelectorAll(".runner-box")) node.remove();
+  }
+}
+
 // The header's texts are in index.html, in English: set in the page's language here.
 function applyLanguage() {
   setLanguage(pickLanguage(S.state.settings.language));
@@ -131,6 +149,7 @@ async function refresh() {
   S.state = await api("/api/state");
   applyLanguage();
   applyTheme(S.state.settings.theme);
+  applyGames(S.state.settings.offer_game !== false);
   Game.setRecord(S.state.settings);
   document.getElementById("nav-settings").hidden = !S.state.settings.setup_done;
   document.getElementById("nav-library").hidden = !S.state.settings.setup_done;
@@ -689,7 +708,7 @@ screens.settings = async () => {
   const agentsPart = S.state.settings.audience === "human" ? null
     : [h("h2", { text: t("AI agents") }), await agentPanel()];
   const game = h("input", { type: "checkbox", id: "game", checked: S.state.settings.offer_game,
-    onchange: async () => { await save({ offer_game: game.checked }); } });
+    onchange: async () => { await save({ offer_game: game.checked }); applyGames(game.checked); } });
 
   return card(t("Settings"), t("In use: {what}.", { what: (t(provider(active.provider)?.name) || t("nothing yet")) + (active.model ? ", " + active.model : "") }),
     h("h2", { text: t("AI services") }),
@@ -771,6 +790,14 @@ document.getElementById("nav-theme").addEventListener("click", async () => {
   S.state.settings.theme = theme;
   try { await save({ theme }); } catch (_) { /* this page keeps it; the next launch may not */ }
 });
+document.getElementById("nav-games").addEventListener("click", async () => {
+  const on = S.state.settings.offer_game === false;
+  S.state.settings.offer_game = on;
+  applyGames(on);
+  const box = document.getElementById("game");      // Settings' checkbox, if it is open
+  if (box) box.checked = on;
+  try { await save({ offer_game: on }); } catch (_) { /* this page keeps it; the next launch may not */ }
+});
 window.addEventListener("beforeunload", (ev) => {
   if (S.unsaved && S.unsaved()) { ev.preventDefault(); ev.returnValue = ""; }
 });
@@ -782,6 +809,7 @@ document.getElementById("nav-lang").addEventListener("click", async () => {
   S.state.settings.language = lang;
   applyLanguage();
   applyTheme(S.state.settings.theme);
+  applyGames(S.state.settings.offer_game !== false);
   try { await save({ language: lang }); } catch (_) { /* this page keeps it */ }
   const [name, args] = S.history[S.history.length - 1] || ["welcome", []];
   render(name, args);
