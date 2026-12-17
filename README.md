@@ -252,7 +252,8 @@ beside it: **LlamaCatch** first, files falling to catch, and past 15 seconds **L
 an obstacle course whose signposts give Markdown files. The counts carry from one wait and
 one launch to the next. A conversion expected to take more than two minutes also offers
 **LlamaGame**, the same course in a window of its own with smaller rewards; it never starts
-by itself, and the header opens it any time. Settings turns both off. The header also switches
+by itself, and the header opens it any time. **Games: on / off** in the header turns every game
+off in one click (and back on); Settings has the same choice. The header also switches
 the page between light, dark and your system's colours, and between English and Spanish
 (the page starts in your browser's language; Settings keeps a fixed choice).
 
