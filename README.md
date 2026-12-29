@@ -1,11 +1,43 @@
 ![BetterMarkItDown banner](assets/banner.png)
 # BetterMarkItDown
 
-**Turn scanned and image-heavy PDFs into Markdown including graphs, equations and images.**
+**Turn scanned books, papers and slides into text you can search, edit and study with, including the equations and graphs.** Free and open source, in English and Spanish.
 
 [![Latest release](https://img.shields.io/github/v/release/miguel-arias-sv/BetterMarkItDown)](https://github.com/miguel-arias-sv/BetterMarkItDown/releases/latest)
 [![Tests](https://github.com/miguel-arias-sv/BetterMarkItDown/actions/workflows/ci.yml/badge.svg)](https://github.com/miguel-arias-sv/BetterMarkItDown/actions/workflows/ci.yml)
-· [What's New](CHANGELOG.md) · [Code signing policy](CODE_SIGNING_POLICY.md) · [Privacy](PRIVACY.md)
+[![License: MIT](https://img.shields.io/badge/License-MIT-821119.svg)](LICENSE)
+
+![A scanned economics page on the left; on the right, the Markdown made from it, with its equation in LaTeX and its graph described in words](assets/demo.gif)
+
+<sub>A real conversion, sped up: one page, Gemini 3.6 Flash, $0.0028. The page is a sample made for this demo and rendered to look scanned.</sub>
+
+## Try it
+
+**On Windows:** [download the installer](https://github.com/miguel-arias-sv/BetterMarkItDown/releases/latest), open it, and add your PDF. No Python needed.
+It isn't code-signed yet, so Windows shows a warning: [what to do and why](#install).
+
+**With Python 3.10 or newer (Windows, macOS or Linux):**
+
+```bash
+pip install "bettermarkitdown[ocr] @ git+https://github.com/miguel-arias-sv/BetterMarkItDown@v1.7.0"
+bettermarkitdown app
+```
+
+A page opens in your browser and guides you. Then choose who reads your pages:
+
+| | Cost | Your files |
+|---|---|---|
+| **A free Gemini key** | Free, a few dozen pages a day | Go to Google, which may use them |
+| **A paid key** (Gemini, OpenAI and others) | About $0.003 a page with the default model | Go to the service you choose |
+| **A model on your own computer** | Free | Never leave your computer |
+
+It can make mistakes, so each page opens beside its text for you to check. A few pages are refused by the AI service and fall back to a simpler reader: [the limits](#refused-pages).
+
+**Did it help you?** A star ⭐ helps other students find it. **Did it break?** [Tell me what happened](https://github.com/miguel-arias-sv/BetterMarkItDown/issues): that helps even more.
+
+[What's new](CHANGELOG.md) · [Costs](#what-it-costs) · [Use it with an AI agent](#with-an-ai-agent) · [Privacy](PRIVACY.md) · [Code signing policy](CODE_SIGNING_POLICY.md)
+
+## How it works
 
 [Microsoft's MarkItDown](https://github.com/microsoft/markitdown) is excellent, and it has
 one gap that matters enormously for textbooks, papers and lecture notes: **its PDF path
