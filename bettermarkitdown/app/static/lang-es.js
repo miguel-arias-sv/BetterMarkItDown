@@ -7,6 +7,10 @@ DICTIONARIES.es = {
   // --- header, themes, general ---------------------------------------------------------------
   "Your files": "Tus archivos",
   "LlamaGame": "JuegoLlama",
+  "Games: on": "Juegos: sí",
+  "Games: off": "Juegos: no",
+  "The llama in every wait, and LlamaGame. Click to turn all games off.": "La llama en cada espera, y JuegoLlama. Haz clic para quitar todos los juegos.",
+  "All games are off. Click to turn them back on.": "Todos los juegos están quitados. Haz clic para volver a ponerlos.",
   "Settings": "Configuración",
   "Quit": "Salir",
   "Auto": "Auto",
