@@ -27,6 +27,7 @@ from rich.table import Table
 from rich.text import Text
 
 from . import ocr
+from .cli import _ocr_reasons
 from .config import Options, get_api_key, key_choice, pace, redact, resolve_endpoint
 from .core import Meter, convert, list_models
 from .providers import Provider, known_price, model_note
@@ -261,7 +262,9 @@ def _run(opts: Options) -> int:
     if result.pages_ocr:
         summary.add_row("Local OCR pages",
                         ", ".join(str(n) for n in result.pages_ocr)
-                        + "  [dim](model refused; notation unreliable)[/]")
+                        + "  [dim](notation unreliable)[/]")
+        for line in _ocr_reasons(result):
+            summary.add_row("", Text(line, style="dim"))
     if result.truncated:
         summary.add_row("[yellow]Cut off[/]",
                         ", ".join(str(n) for n in result.truncated)

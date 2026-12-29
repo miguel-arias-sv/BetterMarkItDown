@@ -560,6 +560,7 @@ should work, but is **untested here**: try a few pages first (`--estimate 5`).
 |---|---|---|
 | **Gemini 3.6 Flash** (paid Tier 1) | The [measured runs](#measured-runs) above, and 352 pages of an econometrics textbook read whole | Strong on scans, tables and maths; $1.21 for the 352 pages, in about 10 minutes. Diagram descriptions are the weak spot ([Reviewing the output](#reviewing-the-output)) |
 | **Gemini 3.6 Flash, study notes** | Six textbook pages, run as if refused | No copied wording, every numbered item kept; still about one real slip every few pages ([Refused pages](#refused-pages)) |
+| **Gemini 3.8 Flash** (paid) | A few sample pages only | Reads them, at about the same cost a page as 3.6 Flash. It always thinks a little: it does not accept `--reasoning none` |
 | **Qwen3-VL 4B and 8B**, through Ollama | A Core Ultra 7 laptop, processor only | About 90 s and 130-190 s a page; text and formulas right; 4B reads charts poorly, and both skipped hand-drawn graphs ([Running a local model](#running-a-local-model)) |
 | **Claude Code** as the agent | A small made-up PDF: the skill with the command line, then the MCP server alone | Both ways it loaded the instructions by itself, estimated the cost, converted under a cap, ran the free check, compared the scanned page with its image, and reported ([With an AI agent](#with-an-ai-agent)) |
 | **The Windows installer** | Windows 11, per user | Installed, ran and uninstalled cleanly, PATH restored; the release workflow repeats this on a clean machine |
@@ -628,6 +629,9 @@ Set a default once with `BMID_PROVIDER` (and `BMID_MODEL`). A ChatGPT, Claude or
 
 Notes on individual providers:
 
+- **Gemini:** thinking is off by default, except on `gemini-3.8-flash`, which cannot switch
+  it off and gets `low`, the least it accepts. If you ask for `--reasoning none` on a model
+  that always thinks, the tool asks again with `low`.
 - **Claude:** the current models always think a little before answering; `--reasoning none`
   asks for the lowest effort, which is all transcription needs. On models that support it,
   a request that a safety check declines is retried on another Claude model within the same
@@ -792,7 +796,9 @@ Measured on a dense scanned textbook page at Gemini 3.6 Flash paid rates
 `prompt_tokens + completion_tokens`. On that page the model spent 1,574 thinking tokens to
 produce a 475-token transcription: **77% of the bill was deliberation about an OCR task.**
 Output with `reasoning_effort="none"` was character-for-character equivalent, so that is
-the default. The cost meter counts `total - prompt` as output, so the number it reports is
+the default on every model that accepts it. `gemini-3.8-flash` does not, so its default is
+`low`: $0.0034 for a sample page that cost $0.0033 with 3.6 Flash and thinking off (one try
+each, 2026-12-28). The cost meter counts `total - prompt` as output, so the number it reports is
 what you are actually charged.
 
 ---
@@ -834,6 +840,10 @@ running locally on your own file. Nothing leaves your machine, and OCR is the ri
 reading a scan anyway. The trade-off is real and the output says so in an HTML comment on
 every affected page: layout is flattened, and mathematical notation is unreliable. Disable
 with `--no-ocr-fallback`.
+
+Local OCR also steps in when a page fails for another reason, such as a request the service
+rejects or an empty reply. That is not a refusal, and the run summary and the comment on
+the page give the reason, so you can fix it and rerun the page with `--pages N --fresh`.
 
 On a 163-page textbook, 4 pages hit this. On a 20-page set of lecture notes, 2 did — and
 those two were a professor's own notes, not a published book, which is a useful reminder
@@ -1069,7 +1079,7 @@ the same `[^1]` appears several times in a whole-book file. Most renderers then 
 | `--model` | the provider's own | Also read from `$BMID_MODEL` |
 | `--base-url` | Gemini | Any OpenAI-compatible endpoint, e.g. `http://localhost:11434/v1`. Also read from `$BMID_BASE_URL` |
 | `--list-models` | — | Print the models your key can reach, then exit |
-| `--reasoning` | `none` | Thinking budget. `none` is ~3× cheaper with no measured quality loss |
+| `--reasoning` | `none` (`low` for `gemini-3.8-flash`) | Thinking budget: `none`, `low`, `medium`, `high`, or `default` for the provider's own. `none` is ~3× cheaper with no measured quality loss on 3.6 Flash |
 | `--dpi` | 200 | Render resolution. 300 for small or ornate type |
 | `--max-edge` | 1568 | Downscale page and figure uploads to this long edge before sending |
 | `--min-chars` | 120 | Below this many non-space characters, a page counts as scanned. Set it huge to force vision on every page |

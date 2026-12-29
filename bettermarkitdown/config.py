@@ -16,6 +16,7 @@ from .providers import (
     GEMINI_BASE_URL,
     PROVIDERS,
     Provider,
+    default_reasoning,
     get_provider,
     infer_provider,
     known_price,
@@ -186,7 +187,7 @@ class Options:
     title: str | None = None          # the output's # heading; default: the PDF's file name
 
     model: str = DEFAULT_MODEL
-    reasoning: str = "none"
+    reasoning: str | None = None      # None: the model's own default (thinking_level)
     api_key: str | None = None
     key_name: str = ""                # the saved key in use, if it is one
     key_tier: str = ""                # free | paid | "" (see credentials.py)
@@ -238,6 +239,10 @@ class Options:
     def provider_spec(self) -> Provider:
         return get_provider(self.provider) if self.provider else infer_provider(self.base_url)
 
+    def thinking_level(self) -> str:
+        """What the person asked for, or the least this model accepts."""
+        return self.reasoning or default_reasoning(self.model)
+
     def prices(self) -> tuple[float, float]:
         """The prices a run shows. On a key marked free that is nothing, by the person's
         word: the tool cannot see a key's tier."""
@@ -271,6 +276,9 @@ class Result:
     pages_selected: int = 0
     pages_converted: int = 0
     pages_ocr: list[int] = field(default_factory=list)
+    # The pages in pages_ocr the model did not refuse: its request failed, or its reply was
+    # empty, for the reason given here.
+    ocr_errors: dict[int, str] = field(default_factory=dict)
     failed: list[int] = field(default_factory=list)
     truncated: list[int] = field(default_factory=list)   # cut off at the output-token cap
     pages_small_images: list[int] = field(default_factory=list)  # images below figure size

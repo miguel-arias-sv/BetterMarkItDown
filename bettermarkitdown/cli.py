@@ -79,10 +79,11 @@ def build_parser() -> argparse.ArgumentParser:
                         help="OpenAI-compatible endpoint to use instead of the provider's, "
                              "e.g. http://localhost:11434/v1 for Ollama. Also read from "
                              "BMID_BASE_URL")
-    parser.add_argument("--reasoning", default="none",
+    parser.add_argument("--reasoning", default=None,
                         choices=["none", "low", "medium", "high", "default"],
                         help="thinking budget. Transcription does not need it and thinking "
-                             "tokens bill as output, so 'none' is the default")
+                             "tokens bill as output, so the default is the least the model "
+                             "accepts: 'none' for most, 'low' for gemini-3.8-flash")
     parser.add_argument("--list-models", action="store_true",
                         help="list the models this API key can call, then exit")
 
@@ -130,7 +131,8 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--no-page-images", dest="save_images", action="store_false",
                         help="do not save a PNG of each scanned page")
     parser.add_argument("--no-ocr-fallback", dest="ocr_fallback", action="store_false",
-                        help="do not fall back to local OCR on pages the model refuses")
+                        help="do not fall back to local OCR on pages the model refuses "
+                             "or fails on")
     parser.add_argument("--no-study-notes", dest="study_notes", action="store_false",
                         help="on a page the model refuses to transcribe, go straight to local "
                              "OCR instead of asking for study notes in the model's own words "
@@ -497,6 +499,22 @@ def system_command(name: str, argv: list[str]) -> int:
     return 0
 
 
+def _ocr_reasons(result) -> list[str]:
+    """Why each page went to local OCR: refused by the model, or a request that failed."""
+    refused = [n for n in result.pages_ocr if n not in result.ocr_errors]
+    lines = []
+    if refused:
+        lines.append(f"The model refused {_page_list(refused)} (usually its recitation "
+                     "filter).")
+    by_reason: dict[str, list[int]] = {}
+    for page in sorted(result.ocr_errors):
+        by_reason.setdefault(result.ocr_errors[page], []).append(page)
+    for reason, pages in by_reason.items():
+        lines.append(f"The model gave no text for {_page_list(pages)}: {reason}. This is not "
+                     "a refusal: once it is solved, rerun with --pages and --fresh.")
+    return lines
+
+
 def _record_in_library(doc_id, result, opts, provider, model, as_pages, every_page) -> None:
     """What the setup page shows for a run it did not start itself."""
     import time
@@ -513,7 +531,8 @@ def _record_in_library(doc_id, result, opts, provider, model, as_pages, every_pa
         "text_only": opts.no_vision, "whole_pages": every_page and not opts.no_vision,
         "converted": result.pages_converted, "selected": result.pages_selected,
         "total": result.pages_total, "unit": result.unit, "failed": result.failed,
-        "ocr": result.pages_ocr, "truncated": result.truncated,
+        "ocr": result.pages_ocr, "ocr_errors": result.ocr_errors,
+        "truncated": result.truncated,
         "cost": round(result.cost, 4), "stopped": result.stopped_reason, "trial": False,
         "seconds": 0, "empty": [], "by": "command line"}
     if doc.paged():
@@ -764,8 +783,9 @@ def main(argv: list[str] | None = None) -> int:
     if result.pages_ocr:
         print(f"\nLocal OCR was used for {len(result.pages_ocr)} page(s): "
               f"{', '.join(str(n) for n in result.pages_ocr)}")
-        print("   The model refused these (usually its recitation filter). Layout is "
-              "flattened and notation is unreliable there.")
+        for line in _ocr_reasons(result):
+            print(f"   {line}")
+        print("   Layout is flattened and notation is unreliable there.")
 
     small = result.pages_small_images
     if small and (opts.no_vision or opts.ignore_small_images):

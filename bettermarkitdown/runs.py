@@ -214,7 +214,8 @@ def summary(result, p: Plan, progress: Progress, *, aborted: bool, whole_pages: 
         "text_only": p.text_only, "whole_pages": whole_pages and not p.text_only,
         "converted": result.pages_converted, "selected": result.pages_selected,
         "total": result.pages_total, "unit": result.unit, "failed": result.failed,
-        "ocr": result.pages_ocr, "truncated": result.truncated,
+        "ocr": result.pages_ocr, "ocr_errors": result.ocr_errors,
+        "truncated": result.truncated,
         "cost": round(result.cost, 4), "stopped": reason, "trial": trial,
         "seconds": round(time.monotonic() - progress.started),
         "check": screen.summarize(result.findings)}

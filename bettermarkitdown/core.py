@@ -126,7 +126,7 @@ class Meter:
     completion_tokens - they are the gap between total and prompt+completion. So
     billed output is total_tokens - prompt_tokens. On a dense book page that gap
     was measured at 1574 thinking tokens against a 475-token transcription, which
-    is why `reasoning="none"` is the default.
+    is why the default is the least thinking a model accepts: "none" for most.
 
     `cap_prices` are what the spending cap counts, when they differ from the prices shown:
     a key marked free shows as free, but that is only the person's word, so a cap set on
@@ -300,6 +300,22 @@ def describe_image(client, model: str, png: bytes, prompt: str, *, cache: Cache,
     return f"*[vision call failed: {type(last_err).__name__}: {last_err}]*"
 
 
+def failure_reason(body: str) -> str:
+    """Why `describe_image` came back without a transcription, in one short line that is
+    safe inside an HTML comment."""
+    reason = re.sub(r"^\*\[vision call failed: |\]\*$", "", " ".join(body.split()))
+    empty = re.search(r"empty response \(finish_reason=(.*)\)$", reason)
+    if empty:
+        return f"the reply was empty (finish reason: {empty.group(1) or 'none given'})"
+    # The openai client wraps the server's sentence in a dump of the whole reply.
+    server = re.search(r"Error code: (\d+).*?'message': (['\"])(.+?)\2", reason)
+    if server:
+        reason = f"error {server.group(1)}: {server.group(3)}"
+    if len(reason) > 240:
+        reason = reason[:240].rstrip() + "..."
+    return re.sub(r"-(?=-)", "- ", reason).replace(">", "&gt;")
+
+
 # ---------------------------------------------------------------------------
 # Page rendering and extraction
 # ---------------------------------------------------------------------------
@@ -443,9 +459,11 @@ def md_link(path: str) -> str:
 def process_page(index: int, *, pdf_path: str, md, client, opts: Options,
                  cache: Cache, limiter: RateLimiter,
                  meter: Meter,
-                 findings: list | None = None) -> tuple[int, str, bool, bool, bool]:
+                 findings: list | None = None,
+                 ocr_errors: dict[int, str] | None = None) -> tuple[int, str, bool, bool, bool]:
     """Convert one page. Returns (index, markdown, used_local_ocr, truncated,
-    has_small_images). Hidden text the page carries is added to `findings`."""
+    has_small_images). Hidden text the page carries is added to `findings`, and why a page
+    the model did not refuse still went to local OCR to `ocr_errors`, by page number."""
     import pymupdf
 
     doc = pymupdf.open(pdf_path)   # one handle per thread: PyMuPDF is not thread-safe
@@ -486,7 +504,7 @@ def process_page(index: int, *, pdf_path: str, md, client, opts: Options,
 
             body = describe_image(client, opts.model, png, page_prompt(opts.model),
                                   cache=cache, limiter=limiter, meter=meter,
-                                  reasoning=opts.reasoning, use_cache=not opts.ask_again)
+                                  reasoning=opts.thinking_level(), use_cache=not opts.ask_again)
 
             if not has_content(body) or body.startswith("*[vision call failed"):
                 if opts.study_notes and study.refused(body):
@@ -495,7 +513,7 @@ def process_page(index: int, *, pdf_path: str, md, client, opts: Options,
                     def ask(img: bytes, prompt: str) -> str:
                         reply = describe_image(client, opts.model, img, prompt, cache=cache,
                                                limiter=limiter, meter=meter,
-                                               reasoning=opts.reasoning, max_retries=2,
+                                               reasoning=opts.thinking_level(), max_retries=2,
                                                use_cache=not opts.ask_again)
                         return "" if reply.startswith("*[vision call failed") else reply
 
@@ -505,9 +523,16 @@ def process_page(index: int, *, pdf_path: str, md, client, opts: Options,
                         return index, "\n".join(parts), False, False, small
                 recovered = local_ocr.ocr_page(page, opts.dpi) if opts.ocr_fallback else None
                 if recovered:
+                    reason = failure_reason(body)
+                    if study.refused(body):
+                        why = ("The vision model refused this page, usually its "
+                               "recitation/copyright filter.")
+                    else:
+                        why = f"The vision model gave no text for this page: {reason}."
+                        if ocr_errors is not None:
+                            ocr_errors[index + 1] = reason
                     parts.append(
-                        "<!-- source: local OCR (rapidocr). The vision model returned "
-                        "nothing for this page, usually its recitation/copyright filter. "
+                        f"<!-- source: local OCR (rapidocr). {why} "
                         "Layout is flattened and any mathematical notation here is "
                         "unreliable - check it against the PDF. -->\n\n" + recovered)
                     return index, "\n".join(parts), True, False, small
@@ -546,7 +571,7 @@ def process_page(index: int, *, pdf_path: str, md, client, opts: Options,
 
                 description = describe_image(client, opts.model, png, FIGURE_PROMPT,
                                              cache=cache, limiter=limiter, meter=meter,
-                                             reasoning=opts.reasoning,
+                                             reasoning=opts.thinking_level(),
                                              use_cache=not opts.ask_again)
                 truncated = truncated or TRUNCATED_TAG in description
                 quoted = quote_block(description)
@@ -756,7 +781,8 @@ def convert(opts: Options, on_event: Event | None = None,
         try:
             idx, text, used_ocr, truncated, small = process_page(
                 index, pdf_path=str(opts.pdf), md=md, client=client,
-                opts=opts, cache=cache, limiter=limiter, meter=meter, findings=found)
+                opts=opts, cache=cache, limiter=limiter, meter=meter, findings=found,
+                ocr_errors=result.ocr_errors)
         except (DailyQuotaExceeded, BudgetExceeded) as exc:
             result.stopped_reason = type(exc).__name__
             return                    # leave unwritten so a rerun picks it up

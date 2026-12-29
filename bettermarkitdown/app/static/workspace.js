@@ -351,7 +351,9 @@ function lastRunSummary(d) {
       (left > 0 ? " " + t("The other {rest} would cost roughly {cost}, if they are like these.", { rest: plural(left, unit), cost: money(r.cost / r.converted * left) }) : "") }));
   }
   if (r.failed.length) out.push(h("p", { class: "warn", text: t("{what} came back empty and are not in the result: {list}. Convert again to retry them.", { what: plural(r.failed.length, unit), list: pageList(r.failed) }) }));
-  if (r.ocr.length) out.push(h("p", { class: "warn", text: t("The model refused {what}, so they were read by the local OCR fallback: {list}. Check the maths and layout there.", { what: plural(r.ocr.length, "page"), list: pageList(r.ocr) }) }));
+  const failedOcr = r.ocr_errors || {}, errored = r.ocr.filter(p => p in failedOcr), refused = r.ocr.filter(p => !(p in failedOcr));
+  if (refused.length) out.push(h("p", { class: "warn", text: t("The model refused {what}, so they were read by the local OCR fallback: {list}. Check the maths and layout there.", { what: plural(refused.length, "page"), list: pageList(refused) }) }));
+  if (errored.length) out.push(h("p", { class: "warn", text: t("The model gave no text for {what}, so they were read by the local OCR fallback: {list}. Check the maths and layout there. This is not a refusal; the reason given was: {reason}", { what: plural(errored.length, "page"), list: pageList(errored), reason: [...new Set(errored.map(p => failedOcr[p]))].join(" / ") }) }));
   if (r.truncated.length) out.push(h("p", { class: "warn", text: t("Cut off at the model's output limit: {list}. Finish those from the page image.", { list: pageList(r.truncated) }) }));
   if ((r.empty || []).length) out.push(h("p", { class: "warn", text: t("Without the AI, {what} with little or no text layer came out empty or nearly: {list}.", { what: plural(r.empty.length, "page"), list: pageList(r.empty) }) }));
   if (d.flagged.length) out.push(h("p", { text: t("{what} to check: the free check against the PDF's own text found differences.", { what: plural(d.flagged.length, "page") }) }));
