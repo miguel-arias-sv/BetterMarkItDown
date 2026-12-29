@@ -405,6 +405,8 @@ DICTIONARIES.es = {
     "{what} volvieron vacías y no están en el resultado: {list}. Convierte de nuevo para reintentarlas.",
   "The model refused {what}, so they were read by the local OCR fallback: {list}. Check the maths and layout there.":
     "El modelo rechazó {what}, así que se leyeron con el OCR local de respaldo: {list}. Revisa ahí las matemáticas y el formato.",
+  "The model gave no text for {what}, so they were read by the local OCR fallback: {list}. Check the maths and layout there. This is not a refusal; the reason given was: {reason}":
+    "El modelo no devolvió texto para {what}, así que se leyeron con el OCR local de respaldo: {list}. Revisa ahí las matemáticas y el formato. No es un rechazo; el motivo indicado fue: {reason}",
   "Cut off at the model's output limit: {list}. Finish those from the page image.":
     "Cortadas en el límite de salida del modelo: {list}. Complétalas a partir de la imagen de la página.",
   "Without the AI, {what} with little or no text layer came out empty or nearly: {list}.":
@@ -568,7 +570,8 @@ MESSAGES.es = {
   "Copy the key and paste it here.": "Copia la clave y pégala aquí.",
   "The measured default: about $0.003 a page, strong on scans, tables and maths.":
     "El predeterminado medido: cerca de $0.003 por página, fuerte en escaneos, tablas y matemáticas.",
-  "Newer Flash at the same price; untested here.": "Flash más nuevo al mismo precio; no probado aquí.",
+  "Newer Flash at the same price; it always thinks a little. Tried on a few pages only.":
+    "Flash más nuevo al mismo precio; siempre razona un poco. Probado solo en unas pocas páginas.",
   "Twice the price of 3.6 for no gain measured here.": "El doble del precio de 3.6 sin mejora medida aquí.",
   "Cheapest Gemini; expect more slips in dense maths and small print.":
     "El Gemini más barato; espera más errores en matemáticas densas y letra pequeña.",

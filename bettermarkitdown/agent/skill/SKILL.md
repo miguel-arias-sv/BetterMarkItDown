@@ -126,9 +126,10 @@ and do not transcribe the page yourself instead: that produces the very text the
 declined to. The tool handles it: it asks for study notes on the page in the model's own
 words, checks them and labels them "Study notes, not the book's text" (listed as
 `pages_notes` in the summary); if that fails, it falls back to local OCR (`pages_ocr`:
-layout flattened, maths unreliable). Tell the person which pages they are, so they can read
-those in the original when the exact wording matters. Do not edit study notes towards the
-book's wording.
+layout flattened, maths unreliable). A page listed in `ocr_errors` was not refused: its
+request failed, for the reason given there, so pass that reason on. Tell the person which
+pages they are, so they can read those in the original when the exact wording matters. Do
+not edit study notes towards the book's wording.
 
 ## Without the command line: MCP
 

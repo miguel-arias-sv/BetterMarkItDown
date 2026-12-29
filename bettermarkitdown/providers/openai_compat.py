@@ -7,11 +7,16 @@ every local server: Ollama, llama.cpp, LM Studio, vLLM.
 from __future__ import annotations
 
 import base64
+import re
 
 from .base import DailyQuotaExceeded, RateLimited, Reply, Usage
 
 # Words in a Gemini model id that mark it as not a vision chat model.
 _GEMINI_SKIP = ("embedding", "tts", "live", "robotics")
+# Gemini's 400 for a thinking level a model does not have. It never says `reasoning_effort`.
+_NO_SUCH_LEVEL = re.compile(r"thinking level \S+ is not supported", re.I)
+# In the refused set: this model cannot switch thinking off, so ask it for the least.
+_ALWAYS_THINKS = "reasoning_effort=none"
 
 
 class OpenAICompatible:
@@ -49,7 +54,8 @@ class OpenAICompatible:
             if self.provider.send_temperature and "temperature" not in refused:
                 kwargs["temperature"] = 0.0
             if reasoning and reasoning != "default" and "reasoning_effort" not in refused:
-                kwargs["reasoning_effort"] = reasoning
+                always = reasoning == "none" and _ALWAYS_THINKS in refused
+                kwargs["reasoning_effort"] = "low" if always else reasoning
 
             try:
                 response = self.sdk.chat.completions.create(**kwargs)
@@ -57,6 +63,9 @@ class OpenAICompatible:
                 message = str(exc)
                 if "PerDay" in message:            # Gemini's per-day quota
                     raise DailyQuotaExceeded(message) from exc
+                if _NO_SUCH_LEVEL.search(message) and kwargs.get("reasoning_effort") == "none":
+                    refused.add(_ALWAYS_THINKS)
+                    continue
                 param = _refused_param(message, kwargs)
                 if param and param not in refused:
                     refused.add(param)             # an older or stricter model: drop it
@@ -81,7 +90,8 @@ class OpenAICompatible:
 
 def _refused_param(message: str, sent: dict) -> str | None:
     """The request parameter a 400 complains about, if it is one we can drop."""
-    if "reasoning_effort" in message and "reasoning_effort" in sent:
+    if "reasoning_effort" in sent and ("reasoning_effort" in message
+                                       or _NO_SUCH_LEVEL.search(message)):
         return "reasoning_effort"
     if "temperature" in message and "temperature" in sent:
         return "temperature"

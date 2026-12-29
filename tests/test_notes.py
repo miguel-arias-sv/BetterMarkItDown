@@ -112,6 +112,39 @@ def test_notes_that_fail_fall_back_to_ocr_and_never_to_the_text(tmp_path, model,
     assert model.asked == ["transcribe", "notes"]
 
 
+REJECTED = ("*[vision call failed: BadRequestError: Error code: 400 - [{'error': {'code': 400, "
+            "'message': 'Thinking level MINIMAL is not supported -->for this model.', "
+            "'status': 'INVALID_ARGUMENT'}}]]*")
+
+
+@pytest.mark.parametrize("answer, refused, reason", [
+    (REFUSED, True, ""),
+    (REJECTED, False, "error 400: Thinking level MINIMAL is not supported - -&gt;for this "
+                      "model."),
+    ("*[vision call failed: RuntimeError: empty response (finish_reason=stop)]*", False,
+     "the reply was empty (finish reason: stop)"),
+])
+def test_local_ocr_says_whether_the_model_refused_or_the_request_failed(
+        tmp_path, monkeypatch, capsys, answer, refused, reason):
+    from bettermarkitdown import cli
+
+    monkeypatch.setenv("GEMINI_API_KEY", "test-key-0123456789abcdef")
+    monkeypatch.setattr(core, "describe_image", lambda *a, **k: answer)
+    monkeypatch.setattr(core.local_ocr, "ocr_page", lambda page, dpi: "rough OCR words")
+    monkeypatch.setattr(cli.ocr, "available", lambda: True)
+    pdf = equation_page(tmp_path / "book.pdf")
+    assert cli.main([str(pdf), "-o", str(tmp_path / "book.md")]) == 0
+
+    said = capsys.readouterr().out
+    page = (tmp_path / "book_work" / "pages" / "0001.md").read_text(encoding="utf-8")
+    comment = page[page.index("<!-- source: local OCR"):].split("rough OCR words")[0]
+    assert comment.count("-->") == 1 and comment.rstrip().endswith("-->")
+    assert "Local OCR was used for 1 page(s): 1" in said
+    for text in (said, comment):
+        assert ("refused" in text and "recitation" in text) == refused
+        assert reason in text
+
+
 def test_notes_can_be_turned_off(tmp_path, model):
     result = core.convert(run_options(tmp_path, ocr_fallback=False, study_notes=False))
     assert model.asked == ["transcribe"] and result.failed == [1]

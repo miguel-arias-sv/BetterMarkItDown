@@ -11,6 +11,22 @@ fixes bugs, a **minor** (1.**2**.0) adds features without breaking anything, and
      ## [X.Y.Z] - YYYY-MM-DD
      The release workflow refuses to publish a version that has no section here. -->
 
+## [Unreleased]
+
+### Fixed
+
+- **Scanned pages with Gemini 3.8 Flash came out as local OCR.** The tool switches thinking
+  off by default, and 3.8 Flash rejects that ("Thinking level MINIMAL is not supported for
+  this model"), so no page was read by the model. Its default is now `low`, the least it
+  accepts: $0.0034 for a sample page, about the same as 3.6 Flash. Other models keep `none`,
+  and `--reasoning` still overrides the default. Any Gemini model that rejects `none` is now
+  asked again with `low`.
+  - If you converted with 3.8 Flash, look for "Local OCR was used" or `source: local OCR` in
+    the Markdown, and redo those pages with `--pages N --fresh`.
+- **Every page read by local OCR was blamed on the recitation filter.** The run summary, the
+  comment on the page, the app and the JSON output (`ocr_errors`) now say when a page was
+  not refused, and give the real reason.
+
 ## [1.7.0] - 2026-12-13
 
 The app window in Spanish, a check for hidden text and prompt injection in every document,

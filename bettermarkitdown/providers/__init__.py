@@ -43,6 +43,8 @@ class Provider:
     pip_extra: str | None = None       # optional dependency this provider needs
     summary: str = ""                  # one line: what to expect from this provider
     model_notes: dict[str, str] = field(default_factory=dict)
+    # Thinking level per model when the person sets none; "none" for a model not listed.
+    reasoning: dict[str, str] = field(default_factory=dict)
     # Request quirks for OpenAI-protocol servers; the client also learns them from
     # a server's 400 replies, so these only save a wasted first call.
     token_param: str = "max_tokens"
@@ -78,7 +80,8 @@ PROVIDERS: dict[str, Provider] = {p.id: p for p in (
         model_notes={
             "gemini-3.6-flash": "The measured default: about $0.003 a page, strong on scans, "
                                 "tables and maths.",
-            "gemini-3.8-flash": "Newer Flash at the same price; untested here.",
+            "gemini-3.8-flash": "Newer Flash at the same price; it always thinks a little. "
+                                "Tried on a few pages only.",
             "gemini-3.5-flash": "Twice the price of 3.6 for no gain measured here.",
             "gemini-3.5-flash-lite": "Cheapest Gemini; expect more slips in dense maths and "
                                      "small print.",
@@ -86,6 +89,9 @@ PROVIDERS: dict[str, Provider] = {p.id: p for p in (
                                      "notation.",
             "gemini-2.5-flash": "Older generation; a fallback if a newer model misbehaves.",
         },
+        # 3.8 answers "none" with a 400, "Thinking level MINIMAL is not supported for this
+        # model" (2026-12-28). 3.6, 3.5 and both Flash-Lites accept it.
+        reasoning={"gemini-3.8-flash": "low"},
     ),
     Provider(
         id="openai", name="OpenAI (ChatGPT models)", protocol="openai",
@@ -225,6 +231,15 @@ def known_price(model: str) -> tuple[float, float] | None:
     return None
 
 
+def default_reasoning(model: str) -> str:
+    """The thinking level to ask of a model when the person has not chosen one: the least
+    it accepts, because transcription needs none and thinking is billed as output."""
+    for provider in PROVIDERS.values():
+        if model in provider.reasoning:
+            return provider.reasoning[model]
+    return "none"
+
+
 def model_note(model: str) -> str:
     for provider in PROVIDERS.values():
         if model in provider.model_notes:
@@ -256,6 +271,6 @@ def as_vision_client(client) -> VisionClient:
 __all__ = [
     "DEFAULT_PROVIDER", "GEMINI_BASE_URL", "OLLAMA_BASE_URL", "PROVIDERS",
     "DailyQuotaExceeded", "Provider", "RateLimited", "Reply", "Usage", "VisionClient",
-    "as_vision_client", "get_provider", "infer_provider", "known_price", "make_client",
-    "model_note",
+    "as_vision_client", "default_reasoning", "get_provider", "infer_provider", "known_price",
+    "make_client", "model_note",
 ]

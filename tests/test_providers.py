@@ -166,6 +166,58 @@ def test_a_parameter_the_server_refuses_is_dropped_once_and_remembered():
     assert len(seen) == 4                      # two refusals, then one call per page
 
 
+NO_LEVEL = ("Error code: 400 - [{'error': {'code': 400, 'message': 'Thinking level MINIMAL is "
+            "not supported for this model. Please retry with other thinking level.', "
+            "'status': 'INVALID_ARGUMENT'}}]")
+
+
+def test_a_model_that_always_thinks_is_asked_for_the_least_once_and_remembered():
+    from bettermarkitdown.providers.openai_compat import OpenAICompatible
+
+    levels = []
+
+    def create(**kwargs):
+        levels.append(kwargs.get("reasoning_effort"))
+        if levels[-1] == "none":
+            raise RuntimeError(NO_LEVEL)
+        return _completion()
+
+    client = OpenAICompatible(PROVIDERS["gemini"], sdk=_openai_sdk(create))
+    client.describe(b"png", "p", model="m", max_tokens=100)
+    client.describe(b"png", "p", model="m", max_tokens=100)
+    client.describe(b"png", "p", model="m", max_tokens=100, reasoning="high")
+    assert levels == ["none", "low", "low", "high"]
+
+
+def test_a_model_without_low_thinking_either_gets_its_own_default():
+    from bettermarkitdown.providers.openai_compat import OpenAICompatible
+
+    levels = []
+
+    def create(**kwargs):
+        levels.append(kwargs.get("reasoning_effort"))
+        if levels[-1]:
+            raise RuntimeError(NO_LEVEL)
+        return _completion()
+
+    OpenAICompatible(PROVIDERS["gemini"], sdk=_openai_sdk(create)).describe(
+        b"png", "p", model="m", max_tokens=100)
+    assert levels == ["none", "low", None]
+
+
+def test_the_thinking_default_depends_on_the_model_and_a_choice_wins(tmp_path):
+    from bettermarkitdown.config import Options
+
+    def level(model, **extra):
+        return Options(pdf=tmp_path / "x.pdf", output=tmp_path / "x.md", model=model,
+                       **extra).thinking_level()
+
+    assert level("gemini-3.8-flash") == "low"
+    assert level("gemini-3.6-flash") == level("some/other-model") == "none"
+    for chosen in ("none", "medium", "default"):
+        assert level("gemini-3.8-flash", reasoning=chosen) == chosen
+
+
 def test_gemini_daily_quota_and_rate_limits_become_typed_errors():
     from bettermarkitdown.providers.openai_compat import OpenAICompatible
 

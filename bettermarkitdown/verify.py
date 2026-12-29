@@ -466,9 +466,9 @@ def page_notes(r: PageCheck, limit: int = 12) -> list[str]:
         notes.append("Cut off: the model reached its output limit, so the end of the page "
                      "is missing. Finish it from the page image.")
     if r.ocr:
-        notes.append("Read by the local OCR fallback, because the model refused this page: "
-                     "the words may be right, but maths and layout are unreliable. Read this "
-                     "page in the original.")
+        notes.append("Read by the local OCR fallback, because the model gave no text for "
+                     "this page: the words may be right, but maths and layout are unreliable. "
+                     "Read this page in the original.")
     if r.notes:
         notes.append("Study notes, not the page's text: the model refused to transcribe this "
                      "page. For exact wording and figures, read it in the original.")

@@ -135,7 +135,7 @@ def convert_office(opts: Options, on_event: core.Event | None = None,
             description = core.describe_image(client, opts.model,
                                               core.shrink(png, opts.max_edge), FIGURE_PROMPT,
                                               cache=cache, limiter=limiter, meter=meter,
-                                              reasoning=opts.reasoning,
+                                              reasoning=opts.thinking_level(),
                                               use_cache=not opts.ask_again)
         except (core.DailyQuotaExceeded, core.BudgetExceeded) as exc:
             # Pictures described so far are cached: a rerun pays only for the rest.
